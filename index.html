@@ -3,431 +3,51 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>脳神経ハイウェイ</title>
-<meta name="claude:search" content="12対の脳神経を高速道路のジャンクションに見立てた学習ゲーム。お題の筋・感覚・反射まで、神経の枝分かれを選んでたどり着く。1〜4人のホットシートとCPU対戦に対応し、すごろく風に得点を競う。スマホ縦画面向けのブラウザゲーム。">
+<title>ST学習ゲーム</title>
 <style>
-:root{--bg:#f4f6fa;--card:#fff;--ink:#17202c;--mute:#566274;--line:#d5dbe5;--accent:#1c64d8;--accent-ink:#fff;--good:#157347;--goodbg:#e4f5ea;--bad:#b3261e;--badbg:#fdeceb;--warnbg:#fff4d6;--road:#2a2e37;--roadline:#e9e9e9;--chip:#e9eef7}
-:root[data-theme=dark]{--bg:#0f141b;--card:#18202b;--ink:#e8edf4;--mute:#a2adbd;--line:#2d3848;--accent:#6aa3ff;--accent-ink:#06101f;--good:#6fd39b;--goodbg:#14301f;--bad:#ff8b84;--badbg:#3a1a19;--warnbg:#3a3010;--road:#0b0e13;--roadline:#cfd3da;--chip:#233044}
+:root{--bg:#f4f6fa;--card:#fff;--ink:#17202c;--mute:#566274;--line:#d5dbe5;--accent:#1c64d8;--chip:#e9eef7}
+@media (prefers-color-scheme:dark){:root{--bg:#0f141b;--card:#18202b;--ink:#e8edf4;--mute:#a2adbd;--line:#2d3848;--accent:#6aa3ff;--chip:#233044}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;-webkit-text-size-adjust:100%}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:560px;margin:0 auto;padding:20px 14px 48px}
+h1{font-size:24px;margin:8px 0 2px}
+.lead{color:var(--mute);margin:0 0 16px;font-size:14px}
+a.game{display:flex;gap:14px;align-items:center;text-decoration:none;color:inherit;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px;margin:12px 0;min-height:84px}
+a.game:active{border-color:var(--accent)}
+.ico{flex:none;width:52px;height:52px;border-radius:14px;background:var(--chip);display:grid;place-items:center;font-size:28px}
+.t{font-weight:700;font-size:18px}
+.tag{display:inline-block;font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-bottom:2px}
+.d{color:var(--mute);font-size:14px}
+.go{margin-left:auto;color:var(--accent);font-size:22px}
+footer{color:var(--mute);font-size:12px;margin-top:24px}
 </style>
 </head>
 <body>
-<style>
-#app{max-width:560px;margin:0 auto;padding:12px 12px 48px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
-h1{font-size:24px;margin:6px 0 2px}
-h2{font-size:17px;margin:0 0 6px}
-p{margin:6px 0}
-.mute{color:var(--mute);font-size:14px}
-.btn{display:block;width:100%;min-height:48px;padding:10px 14px;margin:8px 0;border-radius:12px;border:1.5px solid var(--accent);background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:700;cursor:pointer}
-.btn.sub{background:transparent;color:var(--accent)}
-.mini{min-height:36px;min-width:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
-.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.spread{justify-content:space-between}
-.seg{display:flex;gap:6px;flex-wrap:wrap}
-.seg button{flex:1;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer;padding:6px 8px}
-.seg button.on{border-color:var(--accent);background:var(--chip);font-weight:700}
-.seg button.on::before{content:"✔ "}
-.step{display:flex;align-items:center;gap:10px}
-.step b{min-width:2em;text-align:center;font-size:20px}
-.chip{display:inline-block;background:var(--chip);border:1.5px solid transparent;border-radius:999px;padding:2px 10px;font-size:14px}
-.chip.on{border-color:var(--accent);font-weight:700}
-.tag{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-right:4px;color:var(--mute)}
-.tag.star{color:var(--warn,#9a6700);border-color:currentColor;font-weight:700}
-.q{font-size:18px;font-weight:700;margin:6px 0}
-.leg{background:var(--chip);border-radius:10px;padding:6px 10px;margin:6px 0;font-size:15px}
-.gas{font-size:15px}
-.road{position:relative;height:104px;border-radius:12px;background:var(--road);overflow:hidden;border:2px solid var(--line);margin:10px 0}
-.road .dv{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed var(--roadline);opacity:.7}
-.road .sg{position:absolute;top:4px;transform:translateX(-50%);font-size:11px;color:#fff;background:#0b6b3a;border:1px solid #fff;border-radius:4px;padding:0 4px;font-weight:700;white-space:nowrap}
-.car{position:absolute;bottom:6px;font-size:30px;line-height:1;transform:translateX(-50%);transition:left .45s ease,bottom .45s ease-in;animation:enter .5s ease-out}
-.car.go{bottom:130px}
-.car.shake{animation:shake .4s}
-@keyframes enter{from{bottom:-40px}to{bottom:6px}}
-@keyframes shake{25%{transform:translateX(-70%) rotate(-12deg)}75%{transform:translateX(-30%) rotate(12deg)}}
-.lanes{display:grid;gap:8px;grid-template-columns:1fr}
-.lanes.two{grid-template-columns:1fr 1fr}
-.lane{min-height:52px;text-align:left;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:8px 10px;display:flex;gap:8px;align-items:center;font:inherit;cursor:pointer}
-.lane .no{flex:none;width:26px;height:26px;border-radius:50%;background:var(--road);color:#fff;font-size:13px;display:grid;place-items:center}
-.lane.tried{opacity:.55;text-decoration:line-through;cursor:default}
-.wrong{background:var(--badbg);border-color:var(--bad)}
-.ok{background:var(--goodbg);border-color:var(--good)}
-.warnbox{background:var(--warnbg)}
-.log{font-size:14px;margin:4px 0}
-ol.route{margin:6px 0;padding-left:1.4em}
-ol.route li{margin:4px 0}
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);overflow:auto;padding:12px;z-index:5}
-.modal>div{max-width:560px;margin:0 auto;background:var(--card);border-radius:14px;padding:14px}
-details{margin:4px 0}
-summary{cursor:pointer;min-height:36px;padding:4px 0}
-.ind{margin-left:14px;border-left:2px solid var(--line);padding-left:8px}
-.leaf{margin:4px 0;font-size:14px}
-textarea{width:100%;min-height:160px;font:14px/1.5 inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px}
-</style>
-<div id="app"></div>
-<div id="modal" class="modal" hidden></div>
-<script>
-/*DATA_START*/
-const N=(id,name,note,kids)=>kids?{id,name,note,kids}:{id,name,note};
-const ROOT=[
-N('I','I 嗅神経','嗅覚（におい）。嗅上皮の嗅細胞→篩板を通って嗅球へ。★篩板骨折で嗅覚脱失。'),
-N('II','II 視神経','視覚。網膜→視交叉→外側膝状体へ。対光反射の求心路。'),
-N('III','III 動眼神経','眼球運動の主役（上直筋・内側直筋・下直筋・下斜筋）＋上眼瞼挙筋＋副交感（縮瞳・調節）。',[
- N('III.sup','上枝','上直筋と上眼瞼挙筋へ。',[
-  N('III.sr','上直筋','眼球を上へ向ける（上転）。'),
-  N('III.lps','上眼瞼挙筋','上まぶたを持ち上げる。★麻痺で眼瞼下垂。')]),
- N('III.inf','下枝','内側直筋・下直筋・下斜筋へ。副交感線維も同乗して毛様体神経節へ。',[
-  N('III.mr','内側直筋','眼球を内側へ向ける（内転）。'),
-  N('III.ir','下直筋','眼球を下へ向ける（下転）。'),
-  N('III.io','下斜筋','眼球を上外方へ向ける（上転・外旋）。'),
-  N('III.cg','毛様体神経節（副交感）','エディンガー・ウェストファル核→毛様体神経節で乗り換え→短毛様体神経へ。',[
-   N('III.sph','瞳孔括約筋','瞳孔を縮める（縮瞳）。対光反射の遠心路。'),
-   N('III.cil','毛様体筋','水晶体を厚くして近くにピントを合わせる（調節）。')])])]),
-N('IV','IV 滑車神経','上斜筋。内転位での下転（階段を降りるとき）。脳幹の背側から出る唯一の脳神経。'),
-N('V','V 三叉神経','顔面の感覚（V1・V2・V3）と咀嚼筋の運動（V3のみ）。',[
- N('V1','V1 眼神経','感覚のみ。上眼窩裂を通る。',[
-  N('V1.fr','前頭神経','眼窩上神経・滑車上神経に分かれ、前額～頭頂部の皮膚へ。',[
-   N('V1.so','眼窩上神経','前額～頭頂部前方の皮膚、上眼瞼の知覚。'),
-   N('V1.st','滑車上神経','前額内側・上眼瞼内側の皮膚の知覚。')]),
-  N('V1.lac','涙腺神経','涙腺と上眼瞼外側の知覚。'),
-  N('V1.nc','鼻毛様体神経','角膜・鼻背などの知覚。',[
-   N('V1.lc','長毛様体神経','角膜・虹彩の知覚。角膜反射の求心路。'),
-   N('V1.ext','外鼻神経','鼻背～鼻尖の皮膚の知覚。')])]),
- N('V2','V2 上顎神経','感覚のみ。正円孔を通る。',[
-  N('V2.io','眼窩下神経','下眼瞼・鼻翼・頬・上唇の皮膚の知覚（眼窩下孔から出る）。'),
-  N('V2.sa','上歯槽神経','上顎の歯・歯肉・上顎洞粘膜の知覚。'),
-  N('V2.zyg','頬骨神経','頬骨部・側頭部の皮膚の知覚。'),
-  N('V2.pp','翼口蓋神経','口蓋・鼻腔の粘膜の知覚へ（翼口蓋神経節を通過）。',[
-   N('V2.gp','大口蓋神経','硬口蓋の粘膜の知覚。'),
-   N('V2.lp','小口蓋神経','軟口蓋の粘膜の知覚。')])]),
- N('V3','V3 下顎神経','感覚＋運動の混合。卵円孔を通る。咀嚼筋など第1鰓弓由来の筋を支配。',[
-  N('V3.mas','咬筋神経','咬筋：下顎を引き上げ、噛みしめる（下顎角あたりで盛り上がる筋）。'),
-  N('V3.dt','深側頭神経','側頭筋：下顎を引き上げる（こめかみで盛り上がる筋）。'),
-  N('V3.mp','内側翼突筋神経','内側翼突筋を支配。口蓋帆張筋・鼓膜張筋への枝も出す。',[
-   N('V3.medp','内側翼突筋','下顎を引き上げる。'),
-   N('V3.tvp','口蓋帆張筋','軟口蓋を緊張させ、耳管を開く（あくび・嚥下）。'),
-   N('V3.tt','鼓膜張筋','鼓膜を緊張させる。')]),
-  N('V3.lpt','外側翼突筋神経','外側翼突筋：下顎を前に出し、口を開ける。'),
-  N('V3.ia','下歯槽神経','下顎の歯へ。オトガイ神経・顎舌骨筋神経を出す。',[
-   N('V3.ment','オトガイ神経','下唇・オトガイの皮膚粘膜の知覚（オトガイ孔から出る）。'),
-   N('V3.dent','下歯枝','下顎の歯・歯肉の知覚。'),
-   N('V3.mylo','顎舌骨筋神経','顎舌骨筋と顎二腹筋前腹：舌骨を引き上げる（嚥下・開口）。')]),
-  N('V3.ling','舌神経','舌前2/3の一般感覚（触・温・痛）。★味覚はここではなく鼓索神経(VII)が運び、舌神経に合流する。'),
-  N('V3.buc','頬神経','頬の粘膜・皮膚の知覚（頬筋の運動は顔面神経）。'),
-  N('V3.at','耳介側頭神経','耳介前部・側頭部の知覚。耳下腺への副交感線維（舌咽神経由来）が乗る。')])]),
-N('VI','VI 外転神経','外側直筋。眼球を外側へ向ける（外転）。'),
-N('VII','VII 顔面神経','表情筋（運動）＋舌前2/3の味覚＋涙腺・唾液腺の分泌（副交感）。内耳道→顔面神経管→茎乳突孔の順に枝を出す。',[
- N('VII.gsp','大錐体神経','顔面神経管内で分岐。副交感：翼口蓋神経節を経て涙腺・鼻腺の分泌を促す。'),
- N('VII.stap','アブミ骨筋神経','アブミ骨筋：大きな音でアブミ骨の動きを抑える（アブミ骨筋反射の遠心路）。'),
- N('VII.chorda','鼓索神経','鼓室を通り、舌神経に合流して舌へ。',[
-  N('VII.taste','舌前2/3の味覚','味覚（特殊感覚）を運ぶ。'),
-  N('VII.smg','顎下腺・舌下腺の分泌','副交感：顎下神経節を経て唾液分泌を促す。')]),
- N('VII.pa','後耳介神経','後耳介筋・後頭筋（後頭腹）。'),
- N('VII.sh','茎突舌骨筋・顎二腹筋後腹への枝','舌骨を後上方へ引き上げる（嚥下）。'),
- N('VII.pg','耳下腺神経叢（顔面の枝）','茎乳突孔を出て耳下腺の中で扇状に広がり、5本の枝に分かれる。',[
-  N('VII.tmp','側頭枝','前頭筋（額のしわ）・眼輪筋上部など。'),
-  N('VII.zyg','頬骨枝','眼輪筋・頬骨筋（口角を上外方へ引く＝笑顔）。'),
-  N('VII.buc','頬筋枝','頬筋・口輪筋など口まわりの筋（頬を締める・口唇を閉じる）。'),
-  N('VII.mand','下顎縁枝','下唇下制筋・オトガイ筋（下唇を下げる）。'),
-  N('VII.cerv','頸枝','広頸筋（頸の皮膚を緊張させる）。')])]),
-N('VIII','VIII 内耳神経','聴覚と平衡覚（感覚のみ）。',[
- N('VIII.coch','蝸牛神経','聴覚：コルチ器の有毛細胞から。'),
- N('VIII.vest','前庭神経','平衡覚：半規管（回転）・耳石器（傾き・直線加速度）から。')]),
-N('IX','IX 舌咽神経','舌後1/3の感覚・味覚、咽頭の感覚、耳下腺の分泌、茎突咽頭筋の運動、頸動脈洞の圧受容。',[
- N('IX.tymp','鼓室神経（→小錐体神経）','副交感：耳神経節で乗り換え、耳下腺の分泌を促す。'),
- N('IX.sp','茎突咽頭筋枝','茎突咽頭筋：咽頭・喉頭を引き上げる（嚥下）。IXが運動を支配する唯一の筋。'),
- N('IX.ph','咽頭枝','咽頭粘膜の知覚。咽頭反射の求心路。'),
- N('IX.ton','扁桃枝','口蓋扁桃・口峡の粘膜の知覚。'),
- N('IX.ling','舌枝','舌後1/3の味覚と一般感覚。'),
- N('IX.cs','頸動脈洞枝','頸動脈洞の圧受容器・頸動脈小体の化学受容器。血圧調節の求心路。')]),
-N('X','X 迷走神経','頸・胸・腹へ長旅。咽頭・喉頭の運動、内臓の副交感、耳介の感覚。',[
- N('X.ph','咽頭枝（咽頭神経叢）','咽頭・軟口蓋の運動へ。',[
-  N('X.pc','咽頭収縮筋','上・中・下咽頭収縮筋：咽頭を絞って食塊を送る。'),
-  N('X.lvp','口蓋帆挙筋','軟口蓋を挙げて鼻咽腔を閉じる（開鼻声を防ぐ）。'),
-  N('X.pg','口蓋舌筋・口蓋咽頭筋','口峡を狭める・咽頭を挙上。口蓋舌筋は名前に「舌」とあっても舌下神経ではない。')]),
- N('X.sl','上喉頭神経','喉頭へ入る前に内枝・外枝に分かれる。',[
-  N('X.sli','内枝','喉頭蓋・声帯より上の喉頭粘膜の知覚（誤嚥の検知）。'),
-  N('X.sle','外枝','輪状甲状筋：声帯を引き伸ばして声を高くする。')]),
- N('X.rl','反回神経','胸部でUターンして喉頭へ戻る。右は右鎖骨下動脈、左は大動脈弓を回る。',[
-  N('X.pca','後輪状披裂筋','声帯を開く（外転）。唯一の声門開大筋。'),
-  N('X.add','声帯を閉じる筋群','外側輪状披裂筋・披裂筋・甲状披裂筋（声帯筋）：声帯を閉じる（内転）。'),
-  N('X.sub','声門下の粘膜','声帯より下の喉頭粘膜の知覚。')]),
- N('X.card','心臓枝','副交感：心拍数を下げる。'),
- N('X.bron','気管支枝','副交感：気管支平滑筋を収縮させ、気道分泌を増やす。'),
- N('X.visc','消化管への枝','胃・小腸など消化管の蠕動と分泌を促す（副交感）。'),
- N('X.aur','耳介枝','外耳道・耳介後面の知覚。耳掃除で咳が出ることがある（アーノルド反射）。')]),
-N('XI','XI 副神経','胸鎖乳突筋と僧帽筋を支配。',[
- N('XI.sp','脊髄根','頸髄上部から出て大後頭孔を上がり、頸静脈孔から出る。',[
-  N('XI.trap','僧帽筋','肩をすくめる・肩甲骨を引き寄せる。'),
-  N('XI.scm','胸鎖乳突筋','頭を反対側へ回す・うなずく。')]),
- N('XI.cr','延髄根','迷走神経に合流して咽頭・喉頭へ（教科書により扱いが異なる）。')]),
-N('XII','XII 舌下神経','舌の筋を支配（口蓋舌筋を除く）。',[
- N('XII.int','内舌筋枝','縦舌筋・横舌筋・垂直舌筋：舌の形を変える。'),
- N('XII.gg','オトガイ舌筋枝','舌を前へ突出。★麻痺で舌が病側へ偏位。'),
- N('XII.hg','舌骨舌筋枝','舌を後下方へ引く（舌背を下げる）。'),
- N('XII.sg','茎突舌筋枝','舌を後上方へ引く（奥舌を持ち上げる）。')])
-];
-const wrap=r=>typeof r==='string'?[[r]]:(Array.isArray(r[0])?r:[r]);
-const M=(kind,title,route,why,o={})=>({kind,title,legs:[{label:'',goal:'',routes:wrap(route)}],why,star:!!o.star,chk:o.chk||''});
-const RF=(title,legs,why,o={})=>({kind:'r',title,legs:legs.map(l=>({label:l[0],goal:l[1],routes:wrap(l[2])})),why,star:!!o.star,chk:o.chk||''});
-const MISSIONS=[
-M('m','右目を「外側（耳側）」へ向けたい。',['VI'],'外側直筋は外転神経(VI)。眼筋の覚え方「LR6 SO4 AO3」＝外側直筋はVI、上斜筋はIV、残りはすべてIII。',{star:1}),
-M('m','階段を降りるとき、内側に寄せた目を「下」へ向けたい（上斜筋）。',['IV'],'上斜筋は滑車神経(IV)。脳幹の背側から出る唯一の脳神経。下直筋（下転）はIIIなので混同注意。',{star:1}),
-M('m','目を大きく開けるため、上まぶたを持ち上げたい。',['III','III.sup','III.lps'],'上眼瞼挙筋は動眼神経(III)の上枝。動眼神経麻痺では眼瞼下垂が起こる。「上枝＝上直筋＋上眼瞼挙筋」。',{star:1}),
-M('m','両目を鼻側へ寄せたい（寄り目）。',['III','III.inf','III.mr'],'内側直筋はIIIの下枝。外側直筋だけがVI。'),
-M('m','眼球を真上へ向けたい（上転）。',['III','III.sup','III.sr'],'上直筋はIIIの上枝。'),
-M('m','明るい場所に出たので、瞳孔を縮めたい（縮瞳）。',['III','III.inf','III.cg','III.sph'],'縮瞳は副交感：エディンガー・ウェストファル核→動眼神経→毛様体神経節→短毛様体神経→瞳孔括約筋。散瞳は交感神経（瞳孔散大筋）。',{star:1}),
-M('m','スマホの文字を見るため、水晶体を厚くして近くにピントを合わせたい（調節）。',['III','III.inf','III.cg','III.cil'],'毛様体筋が収縮→毛様体小帯がゆるむ→水晶体が厚くなる。副交感（III）。'),
-M('m','奥歯を噛みしめたとき、下顎角のあたりで盛り上がる筋を動かしたい。',['V','V3','V3.mas'],'咬筋は下顎神経(V3)の咬筋神経。咀嚼筋（咬筋・側頭筋・内側翼突筋・外側翼突筋）はすべてV3。',{star:1}),
-M('m','こめかみで盛り上がる筋を動かして、下顎を引き上げたい。',['V','V3','V3.dt'],'側頭筋は深側頭神経(V3)。'),
-M('m','口を大きく開けるため、下顎を前へ引き出す筋を動かしたい。',['V','V3','V3.lpt'],'外側翼突筋は下顎を前に出して開口に働く。V3の外側翼突筋神経。'),
-M('m','あくびや嚥下で耳管を開くため、軟口蓋を「緊張」させたい。',['V','V3','V3.mp','V3.tvp'],'口蓋帆張筋はV3（内側翼突筋神経の枝）。口蓋帆「挙」筋はX。名前が似ていても神経が違う。口蓋裂で中耳炎が多い理由にもつながる。',{star:1}),
-M('m','嚥下のとき、舌骨を前上方へ引き上げたい（顎二腹筋前腹・顎舌骨筋）。',['V','V3','V3.ia','V3.mylo'],'顎舌骨筋・顎二腹筋前腹はV3（顎舌骨筋神経）。顎二腹筋後腹と茎突舌骨筋はVII。舌骨上筋群は二つの神経に分かれる。',{star:1}),
-M('m','嚥下のとき、舌骨を後上方へ引き上げたい（顎二腹筋後腹・茎突舌骨筋）。',['VII','VII.sh'],'顎二腹筋後腹と茎突舌骨筋は顔面神経(VII)。前腹はV3。',{star:1}),
-M('m','驚いて額にしわを寄せたい（前頭筋）。',['VII','VII.pg','VII.tmp'],'前頭筋は顔面神経の側頭枝。顔面神経麻痺で、末梢性は額もしわ寄せ不可、中枢性は額が保たれる。',{star:1}),
-M('m','笑顔で口角を上外方へ引き上げたい（頬骨筋）。',[['VII','VII.pg','VII.zyg'],['VII','VII.pg','VII.buc']],'頬骨筋は頬骨枝（教科書により頬筋枝とするものもあり、どちらも正解扱い）。',{chk:'頬骨筋が頬骨枝か頬筋枝か、手持ちの教科書で確認'}),
-M('m','頬を歯列に押し当てて、食べ物を歯の上に戻したい（頬筋）。',['VII','VII.pg','VII.buc'],'頬筋は顔面神経の頬筋枝。麻痺すると食物が頬と歯肉の間にたまる。咀嚼筋(V3)ではない。',{star:1}),
-M('m','下唇を下へ引きたい（下唇下制筋）。',['VII','VII.pg','VII.mand'],'下唇下制筋・オトガイ筋は下顎縁枝。顎下部の手術で損傷すると下唇が下がらなくなる。'),
-M('m','首の皮膚をピンと張って、頸の筋を浮き上がらせたい（広頸筋）。',['VII','VII.pg','VII.cerv'],'広頸筋は頸枝。顔面神経の5枝の最後。'),
-M('m','大きな音がしたとき、中耳の小さな筋で耳小骨の動きを抑えたい。',['VII','VII.stap'],'アブミ骨筋は顔面神経のアブミ骨筋神経。麻痺すると音がひびいて聞こえる（聴覚過敏）。',{star:1}),
-M('s','悲しい映画で涙を出したい（涙腺の分泌）。',['VII','VII.gsp'],'涙腺・鼻腺の分泌は顔面神経の副交感線維（大錐体神経→翼口蓋神経節）。',{star:1}),
-M('s','酸っぱいものを思い浮かべて、顎下腺・舌下腺から唾液を出したい。',['VII','VII.chorda','VII.smg'],'顎下腺・舌下腺は顔面神経（鼓索神経）、耳下腺は舌咽神経。',{star:1}),
-M('s','舌の前2/3で味を感じたい（味覚）。',['VII','VII.chorda','VII.taste'],'舌前2/3の味覚は鼓索神経（VII）。舌神経(V3)に合流して走るが、味覚そのものはVII。',{star:1}),
-M('s','舌の後ろ1/3で味を感じたい（味覚）。',['IX','IX.ling'],'舌後1/3の味覚と一般感覚は舌咽神経(IX)。',{star:1}),
-M('s','耳下腺から唾液を出したい（副交感）。',['IX','IX.tymp'],'耳下腺は舌咽神経（鼓室神経→小錐体神経→耳神経節→耳介側頭神経）。',{star:1}),
-M('m','嚥下のとき、咽頭を引き上げたい（茎突咽頭筋）。',['IX','IX.sp'],'茎突咽頭筋は舌咽神経が運動を支配する唯一の筋。咽頭の他の筋はX。',{star:1}),
-M('m','嚥下で食塊を食道へ送るため、咽頭を絞る筋を動かしたい。',['X','X.ph','X.pc'],'咽頭収縮筋は迷走神経の咽頭枝（咽頭神経叢）。',{star:1}),
-M('m','「ぱ」「か」などの破裂音で鼻から息がもれないよう、軟口蓋を挙げて鼻咽腔を閉じたい。',['X','X.ph','X.lvp'],'口蓋帆挙筋は迷走神経（咽頭神経叢）。麻痺すると鼻咽腔閉鎖不全で開鼻声。口蓋帆「張」筋はV3。',{star:1}),
-M('m','口峡（のどの入口）を狭めて、食塊が口へ戻らないようにしたい（口蓋舌筋・口蓋咽頭筋）。',['X','X.ph','X.pg'],'口蓋舌筋・口蓋咽頭筋は迷走神経（咽頭神経叢）。「舌」とつくが舌下神経ではない。',{star:1,chk:'口蓋舌筋の支配神経（迷走神経／舌下神経とする記載がないか）を確認'}),
-M('m','高い声を出すため、声帯を引き伸ばして張りを増したい（輪状甲状筋）。',['X','X.sl','X.sle'],'輪状甲状筋は上喉頭神経の外枝。★内喉頭筋のうち唯一、反回神経ではない。',{star:1}),
-M('m','息を深く吸うため、声帯を左右に開きたい。',['X','X.rl','X.pca'],'後輪状披裂筋は唯一の声帯外転筋。反回神経。両側麻痺で気道閉塞の危険。',{star:1}),
-M('m','声を出すため、声帯を正中で閉じたい。',['X','X.rl','X.add'],'内転筋群（外側輪状披裂筋・披裂筋・甲状披裂筋）は反回神経。一側麻痺で嗄声。',{star:1}),
-M('s','誤嚥しそうな異物を、喉頭蓋や声帯上部の粘膜で感知したい。',['X','X.sl','X.sli'],'声帯より上の喉頭粘膜の知覚は上喉頭神経の内枝。声帯より下は反回神経。',{star:1}),
-M('m','心拍数をゆっくり落ち着かせたい（副交感）。',['X','X.card'],'心臓の副交感支配は迷走神経の心臓枝。交感神経は心拍を上げる。'),
-M('s','耳掃除で外耳道の奥を刺激すると咳が出ることがある。その感覚を運ぶ道を選びたい。',['X','X.aur'],'外耳道の一部の知覚は迷走神経の耳介枝。咳が出るのはアーノルド反射。'),
-M('m','肩をすくめたい。',['XI','XI.sp','XI.trap'],'僧帽筋は副神経(XI)。麻痺で肩が下がり、肩の挙上が弱くなる。',{star:1}),
-M('m','頭を横へ回し、うなずきたい（胸鎖乳突筋）。',['XI','XI.sp','XI.scm'],'胸鎖乳突筋は副神経。収縮すると顔は反対側へ向く。',{star:1}),
-M('m','舌を前へ突き出したい。',['XII','XII.gg'],'オトガイ舌筋は舌下神経。麻痺すると突出した舌が病側へ偏位。★核下性の舌下神経麻痺では舌萎縮・線維束攣縮も。',{star:1}),
-M('m','舌を丸めたり、形を変えたい（内舌筋）。',['XII','XII.int'],'内舌筋は舌下神経。舌の形を変え、構音の細かい調整に働く。'),
-M('m','舌を後下方へ引いて、舌背を下げたい。',['XII','XII.hg'],'舌骨舌筋は舌下神経。'),
-M('m','奥舌を後上方へ持ち上げて、「か」「が」を作りたい（茎突舌筋）。',['XII','XII.sg'],'茎突舌筋は舌下神経。奥舌音（軟口蓋音）で奥舌を軟口蓋へ近づける。',{chk:'茎突舌筋の作用の記載（後上方へ引く）を教科書で確認'}),
-M('s','においを感じたい。',['I'],'嗅神経(I)は篩板を通って嗅球へ。嗅覚は視床を経由せず直接大脳辺縁系へ向かう点が特殊。'),
-M('s','光（映像）を見たい。',['II'],'視神経(II)は網膜から。視交叉で鼻側網膜の線維が交叉する。'),
-M('s','音を聞きたい。',['VIII','VIII.coch'],'聴覚は蝸牛神経。内耳神経（前庭蝸牛神経）の一部。',{star:1}),
-M('s','体の回転や傾きを感じたい（平衡覚）。',['VIII','VIII.vest'],'平衡覚は前庭神経。半規管＝回転、耳石器（卵形嚢・球形嚢）＝傾きと直線加速度。'),
-M('s','前額から頭の前方の皮膚で、触られた感覚を感じたい。',[['V','V1','V1.fr','V1.so'],['V','V1','V1.fr','V1.st']],'前額の知覚はV1の前頭神経（眼窩上神経・滑車上神経）。どちらも正解扱い。',{star:1}),
-M('s','黒目の表面（角膜）で、触られた感覚を感じたい。',['V','V1','V1.nc','V1.lc'],'角膜の知覚はV1の鼻毛様体神経→長毛様体神経。',{star:1,chk:'角膜知覚の経路（長毛様体神経・毛様体神経）の記載を確認'}),
-M('s','上の歯と歯肉の感覚を感じたい（歯科の麻酔でしびれる部位）。',['V','V2','V2.sa'],'上顎の歯はV2の上歯槽神経。下顎の歯はV3の下歯槽神経。'),
-M('s','上唇と頬（眼の下あたり）の皮膚の感覚を感じたい。',['V','V2','V2.io'],'眼窩下神経はV2。眼窩下孔から出る。'),
-M('s','下唇とオトガイの皮膚の感覚を感じたい。',['V','V3','V3.ia','V3.ment'],'オトガイ神経は下歯槽神経の終枝。下顎骨骨折や抜歯でしびれが出ることがある。'),
-M('s','舌の前2/3で、触れた・熱い・痛いを感じたい（味ではない）。',['V','V3','V3.ling'],'舌前2/3の一般感覚は舌神経(V3)。味覚はVII（鼓索神経）、舌後1/3はIX。',{star:1}),
-M('s','硬口蓋の粘膜の感覚を感じたい。',['V','V2','V2.pp','V2.gp'],'硬口蓋は大口蓋神経（V2）。軟口蓋は小口蓋神経。'),
-M('s','頬の内側の粘膜の感覚を感じたい（うっかり噛んでしまう場所）。',['V','V3','V3.buc'],'頬神経はV3の感覚枝。頬筋の運動はVII。名前に紛らわしい。',{star:1}),
-RF('明るい光を目に当てて、瞳孔を縮めたい（対光反射）。',[['① 入る道（求心路）','光を受け取って脳幹へ送る','II'],['② 出る道（遠心路）','脳幹から瞳孔を縮めに行く',['III','III.inf','III.cg','III.sph']]],'対光反射：入りはII、出はIII（副交感）。中脳の視蓋前域→両側のEW核を経るので、片眼に光を当てても両眼が縮む（共感性対光反射）。',{star:1}),
-RF('コットンで角膜に触れて、まばたきさせたい（角膜反射）。',[['① 入る道（求心路）','角膜の刺激を脳幹へ送る',['V','V1','V1.nc','V1.lc']],['② 出る道（遠心路）','眼輪筋を縮めに行く',[['VII','VII.pg','VII.tmp'],['VII','VII.pg','VII.zyg']]]],'角膜反射：入りは三叉神経V1、出は顔面神経（眼輪筋）。V入りVII出。眼輪筋は側頭枝・頬骨枝のどちらも支配。',{star:1}),
-RF('舌圧子が咽頭後壁に触れて、「オエッ」となりたい（咽頭反射）。',[['① 入る道（求心路）','咽頭粘膜の刺激を脳幹へ送る',['IX','IX.ph']],['② 出る道（遠心路）','咽頭・軟口蓋の筋を収縮させる',[['X','X.ph','X.pc'],['X','X.ph','X.lvp']]]],'咽頭反射：入りはIX、出はX。咽頭収縮筋や口蓋帆挙筋が反応する。嚥下反射の評価にもつながる。',{star:1}),
-RF('とても大きな音が耳に入ったので、アブミ骨筋で耳小骨の動きを抑えたい（アブミ骨筋反射）。',[['① 入る道（求心路）','音を脳幹へ送る',['VIII','VIII.coch']],['② 出る道（遠心路）','中耳の筋を収縮させる',['VII','VII.stap']]],'アブミ骨筋反射：入りはVIII（蝸牛神経）、出はVII（アブミ骨筋神経）。聴覚検査（インピーダンスオージオメトリ）で使われる。',{star:1}),
-RF('誤嚥しそうになったので、声門をぎゅっと閉じたい（喉頭閉鎖反射）。',[['① 入る道（求心路）','喉頭粘膜の刺激を脳幹へ送る',['X','X.sl','X.sli']],['② 出る道（遠心路）','声帯を閉じに行く',['X','X.rl','X.add']]],'入りは上喉頭神経内枝、出は反回神経。入りも出もX。誤嚥防止の仕組みで、喉頭の感覚低下は誤嚥のリスクになる。',{star:1}),
-RF('血圧が急に上がったので、頸動脈洞で感知して心拍数を下げたい（圧受容器反射）。',[['① 入る道（求心路）','血圧の変化を脳幹へ送る',['IX','IX.cs']],['② 出る道（遠心路）','心拍数を下げに行く',['X','X.card']]],'圧受容器反射：入りはIX（頸動脈洞枝）、出はX（心臓枝）。血圧↑→心拍↓。',{star:1}),
-RF('目にゴミが入って、涙を出したい（流涙反射）。',[['① 入る道（求心路）','角膜の刺激を脳幹へ送る',['V','V1','V1.nc','V1.lc']],['② 出る道（遠心路）','涙腺の分泌を促しに行く',['VII','VII.gsp']]],'角膜反射と同じく入りはV1。出は顔面神経の副交感（大錐体神経→翼口蓋神経節→頬骨神経→涙腺神経）。'),
-RF('頭を右へ回したとき、視線を保つために左目を外側へ動かしたい（前庭動眼反射）。',[['① 入る道（求心路）','頭の回転を感知して脳幹へ送る',['VIII','VIII.vest']],['② 出る道（遠心路）','左目を外側へ動かす',['VI']]],'頭を右に回す→目は逆（左）へ動いて視線を保つ。左眼の外転はVI（外側直筋）、右眼の内転はIII（内側直筋）。',{star:1})
-];
-/*DATA_END*/
-(function(){
-const NODES={};
-(function idx(l,p){l.forEach(n=>{n.parent=p;NODES[n.id]=n;if(n.kids)idx(n.kids,n)})})(ROOT,null);
-const $=s=>document.querySelector(s);
-const EMO=['🚗','🚕','🚙','🚌'];
-const KIND={m:'筋・機能',s:'感覚・分泌',r:'反射（往復）'};
-const cfg={humans:1,cpus:0,len:5,kind:'all'};
-const CPU_ACC=0.7;
-let G=null,S=null,busy=false,quitArm=false;
-const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const alive=(leg,path)=>leg.routes.filter(r=>path.every((id,i)=>r[i]===id));
-const allowed=(leg,path)=>new Set(alive(leg,path).map(r=>r[path.length]).filter(Boolean));
-const isDone=(leg,path)=>alive(leg,path).some(r=>r.length===path.length);
-const kidsAt=path=>path.length?NODES[path[path.length-1]].kids:ROOT;
-const names=r=>r.map(id=>NODES[id].name);
-const pickRoute=(leg,path)=>alive(leg,path)[0]||leg.routes[0];
-const curPl=()=>G.players[G.turn%G.players.length];
-const curLeg=()=>S.m.legs[S.li];
-const app=$('#app');
+<main>
+<h1>🎮 ST学習ゲーム</h1>
+<p class="lead">タップして遊ぶゲームを選んでね。ホーム画面に追加すると、ここから全部のゲームに行けます。</p>
 
-function routeHTML(r){return '<ol class="route">'+r.map(id=>`<li><b>${NODES[id].name}</b><br><span class="mute">${NODES[id].note}</span></li>`).join('')+'</ol>'}
-function altHTML(leg,main){const o=leg.routes.filter(r=>r!==main);return o.length?`<p class="mute">別解：${o.map(r=>names(r).join(' → ')).join(' ／ ')}</p>`:''}
-function scoreBar(){const cur=G.turn%G.players.length;return `<div class="row">${G.players.map((p,i)=>`<span class="chip ${i===cur?'on':''}">${i===cur?'▶ ':''}${p.emoji} ${p.name} <b>${p.score}</b>点</span>`).join('')}</div>`}
+<!-- ▼ ゲームを足すときは、ここから ▼ までをコピーして、リンク・名前・説明を書き換える -->
+<a class="game" href="nerve-highway/">
+ <div class="ico">🚗</div>
+ <div><span class="tag">解剖・神経</span><div class="t">脳神経ハイウェイ</div><div class="d">12対の脳神経を乗り継いで、お題の筋・感覚・反射まで走る</div></div>
+ <div class="go">›</div>
+</a>
+<!-- ▲ ここまで ▲ -->
 
-/* ---------- title ---------- */
-function viewTitle(){
- const seg=(act,cur,list)=>`<div class="seg">${list.map(([v,t])=>`<button data-act="${act}" data-v="${v}" class="${String(cur)===String(v)?'on':''}">${t}</button>`).join('')}</div>`;
- app.innerHTML=`<div class="row spread"><h1>🚗 脳神経ハイウェイ</h1><button class="mini" data-act="theme" aria-label="ライト/ダーク切替">🌓</button></div>
- <p class="mute">出発はいつも脳幹。12本の車線（＝12対の脳神経）から、お題の筋・感覚・反射までジャンクションを乗り継ごう。</p>
- <div class="card"><h2>遊び方</h2>
- <p>① お題に合う車線を選んで進む。枝分かれするたびに、神経の名前が変わっていく。<br>② 寄り道（まちがい）をすると行き止まりで、そこが何の道かがわかる。ガソリン−1（各区間3つ）。<br>③ 反射は「入る道（求心路）→出る道（遠心路）」の2区間。<br>④ 到着で10点、寄り道1回ごとに−3点。ガス欠は0点。</p></div>
- <div class="card"><h2>設定</h2>
- <p class="mute">人数（同じ画面で順番に遊ぶ）</p>
- <div class="row"><span>人間</span><div class="step"><button class="mini" data-act="hum" data-v="-1">−</button><b>${cfg.humans}</b><button class="mini" data-act="hum" data-v="1">＋</button></div>
- <span>CPU</span><div class="step"><button class="mini" data-act="cpu" data-v="-1">−</button><b>${cfg.cpus}</b><button class="mini" data-act="cpu" data-v="1">＋</button></div></div>
- <p class="mute">ゲームの長さ（1人あたりのお題数）</p>${seg('len',cfg.len,[[3,'ミニ 3'],[5,'ふつう 5'],[8,'ロング 8']])}
- <p class="mute">お題の種類</p>${seg('kind',cfg.kind,[['all','ぜんぶ'],['ms','筋・感覚（1本道）'],['r','反射（往復）']])}
- </div>
- <button class="btn" data-act="start">🏁 スタート</button>
- <button class="btn sub" data-act="atlas">📖 路線図を見る（予習・復習用）</button>
- <p class="mute">※資料なしで作成。教科書の分類と違う箇所は、到着時に「📖 照合ポイント」で表示します。</p>`;
-}
-function atlasHTML(l){return l.map(n=>n.kids?`<details><summary><b>${n.name}</b></summary><div class="mute">${n.note}</div><div class="ind">${atlasHTML(n.kids)}</div></details>`:`<div class="leaf">▸ <b>${n.name}</b>：${n.note}</div>`).join('')}
-function openAtlas(){const m=$('#modal');m.innerHTML=`<div><div class="row spread"><h2>📖 路線図（脳神経ツリー）</h2><button class="mini" data-act="closeModal">✕ 閉じる</button></div><p class="mute">神経名をタップして枝をたどれます。</p>${atlasHTML(ROOT)}<button class="btn sub" data-act="closeModal">閉じる</button></div>`;m.hidden=false}
+<a class="game" href="metabolic-sugoroku.html">
+ <div class="ico">🚇</div>
+ <div><span class="tag">生化学</span><div class="t">代謝路線すごろく</div><div class="d">代謝経路を路線図にした桃鉄風すごろく。ATPを稼ごう</div></div>
+ <div class="go">›</div>
+</a>
 
-/* ---------- game flow ---------- */
-function startGame(){
- const players=[];
- for(let i=0;i<cfg.humans;i++)players.push({name:'P'+(i+1),emoji:EMO[i],cpu:false,score:0,clean:0,wrongs:[]});
- for(let j=0;j<cfg.cpus;j++)players.push({name:'CPU'+(cfg.cpus>1?j+1:''),emoji:'🤖',cpu:true,score:0,clean:0,wrongs:[]});
- G={players,turn:0,total:cfg.len*players.length,pool:[]};
- startTurn();
-}
-function draw(){
- if(!G.pool.length){const f=MISSIONS.filter(m=>cfg.kind==='all'||(cfg.kind==='r'?m.kind==='r':m.kind!=='r'));G.pool=shuffle(f)}
- return G.pool.pop();
-}
-function startTurn(){
- S={m:draw(),li:0,path:[],gas:3,wr:0,tried:new Set(),res:[],phase:'drive',car:null,wn:null};
- if(curPl().cpu)cpuTurn();else render();
-}
-function simLeg(leg){
- let path=[],gas=3,wr=0,tried=new Set();
- for(let g=0;g<60;g++){
-  const opts=kidsAt(path),al=allowed(leg,path);
-  const good=opts.filter(n=>al.has(n.id)),bad=opts.filter(n=>!al.has(n.id)&&!tried.has(n.id));
-  const pickGood=Math.random()<CPU_ACC||!bad.length;
-  const pool=pickGood?good:bad;const n=pool[Math.floor(Math.random()*pool.length)];
-  if(pickGood){path.push(n.id);tried=new Set();if(isDone(leg,path))return{ok:true,wr,pts:10-3*wr,route:path}}
-  else{gas--;wr++;tried.add(n.id);if(gas<=0)return{ok:false,wr,pts:0,route:pickRoute(leg,path)}}
- }
- return{ok:false,wr,pts:0,route:leg.routes[0]};
-}
-function cpuTurn(){
- S.phase='cpu';render();
- setTimeout(()=>{S.cpu=S.m.legs.map(simLeg);S.cpu.forEach(r=>curPl().score+=r.pts);S.phase='cpudone';render()},900);
-}
-function finishLeg(ok){
- const pl=curPl(),leg=curLeg(),pts=ok?10-3*S.wr:0;
- pl.score+=pts;if(ok&&S.wr===0)pl.clean++;
- S.res.push({ok,pts,wr:S.wr,route:ok?S.path.slice():pickRoute(leg,S.path)});
- S.phase='legdone';render();
-}
+<a class="game" href="vitamin-sugoroku.html">
+ <div class="ico">💊</div>
+ <div><span class="tag">生化学・栄養</span><div class="t">ビタミンすごろく</div><div class="d">化学の基礎レッスン＋13種のビタミンを吸収ルートでたどる</div></div>
+ <div class="go">›</div>
+</a>
 
-/* ---------- play view ---------- */
-function roadHTML(n,carIdx,cls){
- let h='<div class="road" aria-hidden="true">';
- for(let i=1;i<n;i++)h+=`<div class="dv" style="left:${i/n*100}%"></div>`;
- for(let i=0;i<n;i++)h+=`<div class="sg" style="left:${(i+.5)/n*100}%">${i+1}</div>`;
- const left=carIdx==null?50:(carIdx+.5)/n*100;
- h+=`<div class="car ${cls||''}" id="car" style="left:${left}%">🚗</div></div>`;return h;
-}
-function render(){
- if(!G)return;
- const m=S.m,leg=curLeg?curLeg():null,pl=curPl(),round=Math.floor(G.turn/G.players.length)+1;
- let h=`<div class="row spread"><span class="mute">第${round}／${cfg.len}周　${pl.emoji} ${pl.name}の番</span><button class="mini" data-act="theme" aria-label="ライト/ダーク切替">🌓</button></div>${scoreBar()}`;
- h+=`<div class="card"><div><span class="tag">${KIND[m.kind]}</span>${m.star?'<span class="tag star">★国試頻出</span>':''}</div><div class="q">お題：${m.title}</div>`;
- if(m.legs.length>1&&S.phase!=='cpu'&&S.phase!=='cpudone')h+=`<div class="leg"><b>${leg.label}</b>　${leg.goal}</div>`;
- if(S.phase==='drive'||S.phase==='wrong'||S.phase==='out')h+=`<div class="gas">⛽ ${'●'.repeat(S.gas)}${'○'.repeat(3-S.gas)} <span class="mute">（寄り道ごとに−1）</span></div>`;
- h+='</div>';
- const ph=S.phase;
- if(ph==='drive'||ph==='wrong'||ph==='out'){
-  if(S.path.length){h+=`<div class="card"><div class="mute">通過した看板</div>${S.path.map(id=>`<div class="log">✅ <b>${NODES[id].name}</b>：${NODES[id].note}</div>`).join('')}</div>`}
-  const opts=kidsAt(S.path),n=opts.length;
-  h+=roadHTML(n,ph==='drive'?null:S.car,ph==='drive'?'':'shake');
-  if(ph==='drive'){
-   const parent=S.path.length?NODES[S.path[S.path.length-1]].name+' の分岐':'頭蓋底ジャンクション（12車線＝12対の脳神経）';
-   h+=`<div class="mute">📍 ${parent}　${n}車線</div><div class="lanes ${n>=9?'two':''}">${opts.map((o,i)=>`<button class="lane ${S.tried.has(o.id)?'tried':''}" data-act="lane" data-i="${i}" ${S.tried.has(o.id)?'disabled':''}><span class="no">${i+1}</span><span>${S.tried.has(o.id)?'🚧 ':''}${o.name}</span></button>`).join('')}</div>`;
-  }else if(ph==='wrong'){
-   h+=`<div class="card wrong" role="alert"><h2>🚧 寄り道！ 行き止まり</h2><p>「<b>${S.wn.name}</b>」の道に入ってしまった。</p><p>${S.wn.note}</p><p>⛽ 残り ${S.gas}</p><button class="btn" data-act="back">ジャンクションへ戻る</button></div>`;
-  }else{
-   const r=pickRoute(leg,S.path);
-   h+=`<div class="card wrong" role="alert"><h2>⛽ ガス欠！</h2><p>「<b>${S.wn.name}</b>」：${S.wn.note}</p><p><b>正解ルート</b></p>${routeHTML(r)}${altHTML(leg,r)}<button class="btn" data-act="out">この区間を終える</button></div>`;
-  }
- }else if(ph==='legdone'){
-  const r=S.res[S.res.length-1],last=S.li===m.legs.length-1;
-  h+=`<div class="card ${r.ok?'ok':'wrong'}"><h2>${r.ok?'🏁 到着！':'⛽ ガス欠'}　${r.pts>0?'+'+r.pts:'0'}点${r.ok&&r.wr===0?'　✨ノーミス':''}</h2><p class="mute">寄り道 ${r.wr}回</p>${r.ok?'':'<p><b>正解ルート</b></p>'}${routeHTML(r.route)}${altHTML(leg,r.route)}`;
-  if(last){h+=`<p><b>なぜ？</b> ${m.why}</p>${m.chk?`<p class="mute">📖 照合ポイント：${m.chk}</p>`:''}`}
-  h+=`<button class="btn" data-act="next">${last?(G.turn+1>=G.total?'結果を見る':'つぎのお題へ'):'🧠 脳幹で乗り換え → 次の区間へ'}</button></div>`;
- }else if(ph==='cpu'){
-  h+=`<div class="card"><h2>🤖 ${pl.name} が走行中…</h2></div>`;
- }else if(ph==='cpudone'){
-  h+=`<div class="card ok"><h2>🤖 ${pl.name} の走行結果</h2>`;
-  S.cpu.forEach((r,i)=>{const l=m.legs[i];h+=`<p><b>${l.label||'区間'}</b>　${r.ok?'🏁 到着':'⛽ ガス欠'}　+${r.pts}点（寄り道${r.wr}回）</p><p class="mute">正解ルート：${names(pickRoute(l,[])).join(' → ')}</p>`});
-  h+=`<p><b>なぜ？</b> ${m.why}</p>${m.chk?`<p class="mute">📖 照合ポイント：${m.chk}</p>`:''}<button class="btn" data-act="next">${G.turn+1>=G.total?'結果を見る':'つぎのお題へ'}</button></div>`;
- }
- h+=`<button class="btn sub" data-act="quit">${quitArm?'もう一度押すと中断してタイトルへ':'タイトルへもどる'}</button>`;
- app.innerHTML=h;
-}
-
-/* ---------- results ---------- */
-function reviewText(){
- let t='【脳神経ハイウェイ 復習リスト】\n';
- G.players.filter(p=>!p.cpu).forEach(p=>{
-  t+=`\n■ ${p.name}（${p.score}点）\n`;
-  if(!p.wrongs.length)t+='寄り道なし！\n';
-  p.wrongs.forEach(w=>{t+=`・お題「${w.q}」${w.leg?'['+w.leg+']':''}\n　選んだ道：${w.chosen}＝${w.note}\n　正解ルート：${w.correct}\n`});
- });
- return t;
-}
-function viewResults(){
- const rank=G.players.slice().sort((a,b)=>b.score-a.score);const top=rank[0].score;
- let h=`<div class="row spread"><h1>🏁 ゴール！</h1><button class="mini" data-act="theme">🌓</button></div><div class="card">${rank.map((p,i)=>`<p>${p.score===top?'🏆':(i+1)+'位'} ${p.emoji} <b>${p.name}</b>　${p.score}点　<span class="mute">ノーミス到着 ${p.clean}回</span></p>`).join('')}</div>`;
- h+=`<div class="card warnbox"><h2>📝 復習リスト（人間プレイヤー）</h2><textarea id="rv" readonly>${reviewText()}</textarea><button class="btn sub" data-act="copy">コピーする</button><span class="mute" id="cpmsg"></span></div>`;
- h+=`<button class="btn" data-act="start">もういちど（同じ設定）</button><button class="btn sub" data-act="atlas">📖 路線図で復習</button><button class="btn sub" data-act="home">タイトルへ</button>`;
- app.innerHTML=h;
-}
-
-/* ---------- actions ---------- */
-const act={
- theme(){const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark'},
- hum(d){cfg.humans=Math.max(1,Math.min(4,cfg.humans+ +d.v));if(cfg.humans+cfg.cpus>4)cfg.cpus=4-cfg.humans;viewTitle()},
- cpu(d){cfg.cpus=Math.max(0,Math.min(4-cfg.humans,cfg.cpus+ +d.v));viewTitle()},
- len(d){cfg.len=+d.v;viewTitle()},
- kind(d){cfg.kind=d.v;viewTitle()},
- start(){startGame()},
- atlas(){openAtlas()},
- closeModal(){$('#modal').hidden=true},
- home(){G=null;viewTitle()},
- quit(){if(quitArm){quitArm=false;G=null;viewTitle()}else{quitArm=true;render();setTimeout(()=>{if(quitArm){quitArm=false;if(G&&S)render()}},3000)}},
- lane(d){
-  if(S.phase!=='drive'||busy)return;
-  const opts=kidsAt(S.path),i=+d.i,n=opts[i];if(S.tried.has(n.id))return;
-  busy=true;const car=$('#car');if(car){car.style.animation='none';car.style.left=((i+.5)/opts.length*100)+'%'}
-  setTimeout(()=>{
-   const leg=curLeg(),ok=allowed(leg,S.path).has(n.id);
-   if(ok){S.path.push(n.id);S.tried=new Set();if(car)car.classList.add('go');
-    setTimeout(()=>{busy=false;if(isDone(leg,S.path))finishLeg(true);else render()},450)}
-   else{
-    const pl=curPl();
-    if(!pl.cpu)pl.wrongs.push({q:S.m.title,leg:S.m.legs.length>1?leg.label:'',chosen:n.name,note:n.note,correct:names(pickRoute(leg,S.path)).join(' → ')});
-    S.gas--;S.wr++;S.tried.add(n.id);S.wn=n;S.car=i;S.phase=S.gas<=0?'out':'wrong';busy=false;render();
-   }
-  },480);
- },
- back(){S.phase='drive';render()},
- out(){finishLeg(false)},
- next(){
-  if(S.li<S.m.legs.length-1&&S.phase==='legdone'){S.li++;S.path=[];S.gas=3;S.wr=0;S.tried=new Set();S.phase='drive';render();return}
-  G.turn++;if(G.turn>=G.total)viewResults();else startTurn();
- },
- copy(){
-  const ta=$('#rv'),msg=$('#cpmsg');let ok=false;
-  const done=()=>{if(msg)msg.textContent=' コピーしました'};
-  try{if(navigator.clipboard)navigator.clipboard.writeText(ta.value).then(done,()=>{});}catch(e){}
-  try{ta.focus();ta.select();ok=document.execCommand('copy')}catch(e){}
-  if(ok)done();else if(msg&&!msg.textContent)msg.textContent=' 選択しました。長押しでコピーしてね';
- }
-};
-document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t||busy)return;if(act[t.dataset.act])act[t.dataset.act](t.dataset)});
-document.documentElement.dataset.theme=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';
-viewTitle();
-})();
-</script>
+<footer>※教科書と違う点があれば、各ゲームの解説と照らして確認してください。</footer>
+</main>
 </body>
 </html>
