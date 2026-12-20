@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>代謝路線すごろく</title>
+<meta name="claude:search" content="生化学の代謝マップを地下鉄の路線図に見立てた、桃太郎電鉄風のすごろくゲーム。サイコロを振って解糖系・TCA回路・電子伝達系・β酸化・尿素回路などの駅を進み、ATPを集めながらクイズに答える。1〜4人プレイとCPU対戦に対応。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* 方針: 東京の地下鉄路線図のように、白地に太い色線と丸い駅。ATP=所持金。ボードは細胞の断面。 */
+:root{
+  --paper:#f3f5f7; --ink:#16202a; --muted:#566370; --panel:#ffffff; --rule:#d3dae1;
+  --cyto:#e8edf1; --mito:#fbeadf; --matrix:#fdf3ec; --mem:#f6d9c4; --plain:#ffffff;
+  --accent:#ef7d00; --accent-ink:#1b1200; --ok:#1f9d55; --ng:#d92d20;
+  --f-disp:'Dela Gothic One','Zen Kaku Gothic New',sans-serif;
+  --f-body:'Zen Kaku Gothic New','Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#0f151b; --ink:#e7edf2; --muted:#9aa8b5; --panel:#18222b; --rule:#2c3946;
+    --cyto:#16202a; --mito:#2a2019; --matrix:#33261d; --mem:#47301f; --plain:#243240;
+    --accent:#ff9a2e; --accent-ink:#1b1200; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0f151b; --ink:#e7edf2; --muted:#9aa8b5; --panel:#18222b; --rule:#2c3946;
+  --cyto:#16202a; --mito:#2a2019; --matrix:#33261d; --mem:#47301f; --plain:#243240;
+  --accent:#ff9a2e; --accent-ink:#1b1200; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,.node:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<style>
+#app{height:100%;display:flex;flex-direction:column;position:relative;overflow:hidden}
+#top{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--rule);flex-wrap:wrap}
+.brand{font-family:var(--f-disp);font-size:17px;letter-spacing:.02em;white-space:nowrap}
+.brand i{font-style:normal;color:var(--accent)}
+#day{font-size:13px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+#dest{flex:1;min-width:180px;font-size:14px;font-weight:700;display:flex;align-items:center;gap:6px}
+#dest .chip{background:var(--ink);color:var(--paper);border-radius:999px;padding:1px 10px;font-size:12px;white-space:nowrap}
+.tools{display:flex;gap:6px}
+.tbtn{background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:4px 10px;font-size:13px;font-weight:700}
+#stage{flex:1;min-height:0;position:relative;background:var(--paper)}
+#board{width:100%;height:100%;display:block;touch-action:manipulation}
+#toast{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);max-width:92%;background:var(--ink);color:var(--paper);padding:6px 14px;border-radius:999px;font-size:13px;font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center}
+#toast.on{opacity:.94}
+#dock{background:var(--panel);border-top:1px solid var(--rule);padding:8px 12px calc(8px + env(safe-area-inset-bottom));display:flex;gap:12px;align-items:stretch}
+#players{flex:1;display:flex;gap:8px;overflow-x:auto;min-width:0}
+.pcard{flex:1 0 118px;border:2px solid var(--rule);border-radius:12px;padding:5px 9px;background:var(--paper);min-width:0}
+.pcard.cur{border-color:var(--pc);box-shadow:0 0 0 2px var(--pc) inset}
+.pcard .nm{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcard .atp{font-family:var(--f-disp);font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums}
+.pcard .atp small{font-family:var(--f-body);font-size:11px;font-weight:700;color:var(--muted);margin-left:3px}
+.pcard .tk{display:flex;flex-wrap:wrap;gap:0 8px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.tk .n{color:#0b8a82}.tk .f{color:#c26f00}.tk .p{color:#8a3cc0}
+.rollbox{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:132px}
+#die{font-family:var(--f-disp);font-size:30px;line-height:1;width:52px;height:52px;border-radius:12px;border:3px solid var(--ink);display:grid;place-items:center;background:var(--panel)}
+#die.roll{animation:wob .12s infinite}
+@keyframes wob{50%{transform:rotate(9deg) scale(1.06)}}
+#rollBtn{background:var(--accent);color:var(--accent-ink);border:0;border-radius:10px;padding:7px 12px;font-weight:900;font-size:14px;width:100%}
+#rollBtn:disabled{opacity:.4;cursor:default}
+#overlay{position:absolute;inset:0;background:rgba(10,16,22,.55);display:grid;place-items:center;padding:14px;z-index:5;overflow:auto}
+#overlay[hidden]{display:none}
+#card{background:var(--panel);color:var(--ink);border-radius:18px;padding:18px 20px;width:min(560px,100%);max-height:100%;overflow:auto;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+#card h2{font-family:var(--f-disp);font-weight:400;font-size:22px;margin:0 0 4px;text-wrap:balance}
+#card h3{margin:14px 0 4px;font-size:14px}
+#card p{margin:6px 0}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 10px;background:var(--ink);color:var(--paper);margin-bottom:6px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 6px}
+.eff{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.eff b{border-radius:8px;padding:2px 10px;font-size:13px;color:#fff;font-variant-numeric:tabular-nums}
+.eff .atp{background:#1d6fe8}.eff .atp.neg{background:#d92d20}.eff .nadh{background:#0f8f87}.eff .fadh{background:#d97a00}.eff .nadph{background:#8a3cc0}
+.btns{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.btn{background:var(--ink);color:var(--paper);border:0;border-radius:10px;padding:9px 18px;font-weight:700}
+.btn.primary{background:var(--accent);color:var(--accent-ink)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--rule)}
+.q{font-size:16px;font-weight:700;margin:6px 0 10px;text-wrap:pretty}
+.opts{display:grid;gap:8px}
+.opt{text-align:left;background:var(--paper);border:2px solid var(--rule);border-radius:12px;padding:10px 12px;font-weight:500}
+.opt:hover:not(:disabled){border-color:var(--accent)}
+.opt.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 16%,var(--panel))}
+.opt.ng{border-color:var(--ng);background:color-mix(in srgb,var(--ng) 14%,var(--panel))}
+.verdict{font-weight:900;margin-top:10px}
+.verdict.ok{color:var(--ok)}.verdict.ng{color:var(--ng)}
+.expl{background:var(--paper);border-radius:12px;padding:10px 12px;margin-top:8px;font-size:14px}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:13px}
+.legend span{display:flex;align-items:center;gap:6px}
+.sw{width:14px;height:14px;border-radius:50%;flex:none;border:2px solid var(--ink)}
+.ln{width:22px;height:7px;border-radius:4px;flex:none}
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0}
+select{font:inherit;background:var(--paper);color:var(--ink);border:1px solid var(--rule);border-radius:8px;padding:6px 10px}
+table.rank{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+table.rank td{padding:6px 4px;border-bottom:1px solid var(--rule)}
+table.rank td:last-child{text-align:right;font-family:var(--f-disp);font-size:18px}
+details{background:var(--paper);border-radius:10px;padding:6px 10px;margin:6px 0}
+summary{cursor:pointer;font-weight:700;font-size:14px}
+textarea{width:100%;height:120px;font:inherit;font-size:12px;background:var(--paper);color:var(--ink);border:1px solid var(--rule);border-radius:8px}
+@media (max-width:560px){
+  #top{padding:6px 10px;gap:6px}.brand{font-size:15px}#dest{order:5;flex-basis:100%}
+  #dock{gap:8px;padding-left:8px;padding-right:8px}.rollbox{min-width:104px}#die{width:44px;height:44px;font-size:24px}
+  #card{padding:14px 14px}
+}
+/* board */
+.zone-cyto{fill:var(--cyto)}.zone-mito{fill:var(--mito)}.zone-matrix{fill:var(--matrix)}.zone-mem{fill:var(--mem)}
+.zone-liver{fill:none;stroke:#7a4fd0;stroke-width:3;stroke-dasharray:10 8;opacity:.6}
+.zlabel{font-size:17px;font-weight:900;fill:var(--muted);letter-spacing:.08em}
+.edge{fill:none;stroke-width:10;stroke-linecap:round;opacity:.92}
+.node{cursor:default}
+.node .c{stroke:var(--ink);stroke-width:4;fill:var(--plain)}
+.node.k-start .c{fill:#f2c200}.node.k-gain .c{fill:#1d6fe8}.node.k-cost .c{fill:#d92d20}
+.node.k-nadh .c{fill:#0f8f87}.node.k-fadh .c{fill:#d97a00}.node.k-nadph .c{fill:#8a3cc0}
+.node.k-conv .c{fill:#1f9d55}.node.k-event .c{fill:#8e44ad}.node.k-road .c{fill:var(--paper);stroke-width:3}
+.node .in{font-size:13px;font-weight:900;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.node.k-start .in,.node.k-plain .in{fill:var(--ink)}
+.node .qb{fill:#ffd23f;stroke:var(--ink);stroke-width:2.5}
+.node .qt{font-size:12px;font-weight:900;fill:#1b1200;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.lbl{font-size:14px;font-weight:700;fill:var(--ink);paint-order:stroke;stroke:var(--paper);stroke-width:5px;stroke-linejoin:round;pointer-events:none}
+.destring{display:none;fill:none;stroke:#e0245e;stroke-width:5;stroke-dasharray:7 6;transform-box:fill-box;transform-origin:center;animation:spin 6s linear infinite}
+.node.dest .destring{display:block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.destflag{display:none;font-size:24px;pointer-events:none}
+.node.dest .destflag{display:block}
+.node.choice{cursor:pointer}
+.node.choice .c{stroke:#e0245e;stroke-width:6;animation:pulse .7s ease-in-out infinite alternate}
+@keyframes pulse{to{stroke-width:2}}
+.tok{transition:transform .32s cubic-bezier(.4,.1,.3,1);pointer-events:none}
+.tok circle{stroke:var(--ink);stroke-width:3}
+.tok text{font-size:15px;text-anchor:middle;dominant-baseline:central}
+.tok.cur circle{stroke-width:5}
+.fx{font-size:20px;font-weight:900;paint-order:stroke;stroke:var(--paper);stroke-width:5px;stroke-linejoin:round;text-anchor:middle;animation:rise 1.4s ease-out forwards;pointer-events:none}
+@keyframes rise{from{transform:translateY(0);opacity:1}to{transform:translateY(-46px);opacity:0}}
+</style>
+
+<div id="app">
+  <header id="top">
+    <div class="brand">代謝<i>路線</i>すごろく</div>
+    <div id="day"></div>
+    <div id="dest"></div>
+    <div class="tools">
+      <button class="tbtn" id="zoomBtn" type="button">全体を見る</button>
+      <button class="tbtn" id="ruleBtn" type="button">ルール</button>
+    </div>
+  </header>
+  <main id="stage">
+    <svg id="board" viewBox="0 0 1200 800" role="img" aria-label="代謝経路を路線図にしたすごろく盤"></svg>
+    <div id="toast" role="status" aria-live="polite"></div>
+  </main>
+  <footer id="dock">
+    <div id="players"></div>
+    <div class="rollbox">
+      <div id="die" aria-live="polite">🎲</div>
+      <button id="rollBtn" type="button" disabled>サイコロを振る</button>
+    </div>
+  </footer>
+  <div id="overlay" hidden><div id="card" role="dialog" aria-modal="true"></div></div>
+</div>
+
+<script>
+'use strict';
+/* ======================= 盤面データ ======================= */
+const LINES={blood:'#6b7b8a',gly:'#ef8a17',ppp:'#d6459b',lac:'#8fb300',urea:'#7a4fd0',fa:'#c99700',pdh:'#8b6b3d',tca:'#e03c31',etc:'#1f8ef1'};
+const LINE_NAMES={gly:'解糖系',ppp:'PPP・グリコーゲン',lac:'乳酸・糖新生',urea:'尿素回路',fa:'脂肪酸・β酸化',pdh:'ピルビン酸の入口',tca:'TCA回路',etc:'電子伝達系',blood:'血流'};
+const NODES=[];const byId={};
+function A(id,n,f,x,y,o={}){const nd=Object.assign({id,n,f,x,y,lp:'b'},o);NODES.push(nd);byId[id]=nd;}
+
+A('BLOOD','血液\n(食事)','血液・食事',60,700,{start:1,eff:{atp:3},d:'食事で糖質・脂質・アミノ酸が血液に入ります。ここがスタート。止まると「ごはん」でATP+3。'});
+A('R1','血流','血流（出来事の駅）',70,560,{ev:1,lp:'l',d:'血液の流れの途中。ホルモンの分泌や食事、毒物など、体の中の出来事が起こります。'});
+A('R2','','血流',70,400,{road:1,d:'血液の通り道です。'});
+A('R3','血流','血流（出来事の駅）',70,240,{ev:1,lp:'l',d:'血液の流れの途中。ホルモンの分泌や食事、毒物など、体の中の出来事が起こります。'});
+A('GLC','グルコース','グルコース',170,700,{q:1,d:'血中のグルコースが、輸送体（GLUT）で細胞の中へ入ります。★GLUT4はインスリンの刺激で細胞膜に出てきます。'});
+A('G6P','G6P','グルコース6-リン酸',290,700,{eff:{atp:-1},q:1,d:'ヘキソキナーゼ（肝臓ではグルコキナーゼ）がATPを使ってリン酸をつけます。解糖系の「投資」その1。'});
+A('F6P','F6P','フルクトース6-リン酸',410,700,{ev:1,d:'G6Pの異性体です。ここは体の中の出来事が起こる駅。'});
+A('FBP','F1,6BP','フルクトース1,6-ビスリン酸',530,700,{eff:{atp:-1},q:1,dest:1,d:'★ホスホフルクトキナーゼ-1（PFK-1）＝解糖系の律速酵素。ATPをもう1つ投資します。'});
+A('G3P','G3P','グリセルアルデヒド3-リン酸',610,640,{eff:{nadh:2},q:1,lp:'l',d:'F1,6BPが三炭糖2つに分かれ、脱水素酵素でNADHができます（グルコース1個で2NADH）。'});
+A('BPG','1,3-BPG','1,3-ビスホスホグリセリン酸',610,560,{eff:{atp:2},q:1,lp:'l',d:'ホスホグリセリン酸キナーゼ。基質レベルのリン酸化でATPを回収（グルコース1個で2ATP）。'});
+A('PG3','3-PG','3-ホスホグリセリン酸',610,480,{ev:1,lp:'l',d:'この先で2-PG、PEPへ。ここは体の中の出来事が起こる駅。'});
+A('PEP','PEP','ホスホエノールピルビン酸',610,400,{eff:{atp:2},q:1,lp:'l',dest:1,d:'ピルビン酸キナーゼ。高エネルギーのPEPからATPを回収（グルコース1個で2ATP）。'});
+A('PYR','ピルビン酸','ピルビン酸',610,300,{q:1,lp:'t',dest:1,d:'解糖系の終点で、分かれ道。酸素あり→ミトコンドリアへ、酸素なし→乳酸へ。'});
+A('LAC','乳酸','乳酸',490,300,{q:1,d:'乳酸脱水素酵素（LDH）がNADHを使ってピルビン酸を乳酸に。NAD⁺が戻り、解糖系が続けられます。'});
+A('CORI','コリ回路','コリ回路',370,350,{q:1,d:'筋で生じた乳酸が血液で肝臓へ運ばれ、糖新生でグルコースに戻って筋へ。肝は大きなコストを負担します。'});
+A('GNG','糖新生\n(肝・腎)','糖新生（肝臓・腎臓）',240,400,{eff:{atp:-2},q:1,dest:1,d:'★肝・腎での糖新生は高コスト。バイパス酵素：ピルビン酸カルボキシラーゼ・PEPCK・F1,6-ビスホスファターゼ・G6Pase。'});
+A('GLYC','グリコーゲン','グリコーゲン（G1P経由）',200,610,{q:1,lp:'t',d:'G6P⇄G1P⇄グリコーゲン。貯蔵（インスリン）と分解（グルカゴン・アドレナリン）の駅。'});
+A('PPP1','PPP①\nG6PD','ペントースリン酸経路（酸化的段階）',330,610,{eff:{nadph:2},q:1,lp:'t',dest:1,d:'★G6PD（律速）。G6P1個からNADPH×2。NADPHは抗酸化と還元的な合成に使う「還元力」。'});
+A('PPP2','リボース\n5-リン酸','リボース5-リン酸',400,540,{q:1,lp:'t',d:'ヌクレオチド（核酸）の材料。PPPのもう1つの役目です。'});
+A('PPP3','トランス\nケトラーゼ','トランスケトラーゼ',480,610,{q:1,lp:'t',d:'糖のリン酸をつなぎかえ、F6PやG3Pとして解糖系へ戻します。ビタミンB1（TPP）が必要。'});
+A('CPS','カルバモイル\nリン酸','カルバモイルリン酸（CPS-I）',270,200,{eff:{atp:-2},q:1,lp:'t',dest:1,d:'★CPS-I（律速）。NH₃+CO₂+2ATP→カルバモイルリン酸。N-アセチルグルタミン酸で活性化。'});
+A('CITR','シトルリン','シトルリン',327,242,{lp:'r',d:'オルニチン＋カルバモイルリン酸→シトルリン（ミトコンドリア）。細胞質へ出ていきます。'});
+A('ASS','アルギニノ\nコハク酸','アルギニノコハク酸',305,308,{eff:{atp:-2},q:1,d:'シトルリン＋アスパラギン酸。ATPをAMPまで分解します。このあとフマル酸が外れ、TCA回路に合流します。'});
+A('ARG','アルギニン','アルギニン',235,308,{q:1,lp:'l',d:'アルギナーゼがアルギニンを尿素とオルニチンに分けます。尿素は腎から排泄されます。'});
+A('ORN','オルニチン','オルニチン',213,242,{q:1,lp:'l',dest:1,d:'尿素回路の出発点であり戻り先。有毒なアンモニアを尿素に変える肝臓の仕組みです。'});
+A('ADIP','脂肪組織','脂肪組織',70,100,{q:1,d:'ホルモン感受性リパーゼ（HSL）が中性脂肪を分解し、脂肪酸が血中へ。'});
+A('FACT','脂肪酸\n活性化','脂肪酸の活性化（アシルCoA合成酵素）',250,100,{eff:{atp:-2},q:1,lp:'t',d:'脂肪酸＋CoA＋ATP→アシルCoA＋AMP＋PPi。ATP2分子ぶんを消費。'});
+A('CPT1','CPT-I','カルニチンパルミトイルトランスフェラーゼI',450,100,{q:1,lp:'t',dest:1,d:'★β酸化の律速。長鎖アシルCoAはカルニチンの助けでミトコンドリアへ入ります。'});
+A('CPT2','CPT-II','CPT-II（マトリックス側）',690,75,{ev:1,d:'ミトコンドリア内でアシルCoAに戻る場所。ここは体の中の出来事が起こる駅。'});
+A('BOX1','β酸化\n1周目','β酸化 1周目',780,60,{eff:{fadh:1,nadh:1},q:1,dest:1,d:'1回転でFADH₂、NADH、アセチルCoAが1つずつ。炭素が2つ短くなります。'});
+A('BOX2','β酸化\nくり返し','β酸化 くり返し',880,60,{eff:{fadh:1,nadh:1},q:1,lp:'r',d:'同じ4反応のくり返し。パルミチン酸（C16）は7回転します。'});
+A('MPC','MPC','ミトコンドリアのピルビン酸輸送体',700,225,{q:1,lp:'l',d:'ピルビン酸は内膜の輸送体を使ってマトリックスへ。ここから先はミトコンドリアの中。'});
+A('PDH','PDH','ピルビン酸脱水素酵素複合体',790,180,{eff:{nadh:1},q:1,lp:'t',dest:1,d:'★ピルビン酸→アセチルCoA＋CO₂＋NADH。不可逆。ビタミンB1・B2・ナイアシン・パントテン酸が必要。'});
+A('PC','PC','ピルビン酸カルボキシラーゼ',770,290,{eff:{atp:-1},q:1,lp:'l',d:'ピルビン酸＋CO₂＋ATP→OAA。ビオチン酵素。糖新生の入口でもあります。'});
+A('ACOA','アセチルCoA','アセチルCoA',880,135,{q:1,lp:'r',dest:1,d:'糖・脂肪酸・アミノ酸の合流点。TCA回路で燃やす、脂肪酸にする、ケトン体にする、の分かれ道。'});
+A('CIT','クエン酸','クエン酸',960,215,{q:1,lp:'t',dest:1,d:'OAA＋アセチルCoA→クエン酸（クエン酸シンターゼ）。TCA回路の1周目の入口。'});
+A('ISO','イソクエン酸','イソクエン酸',1041,249,{eff:{nadh:1},q:1,lp:'r',dest:1,d:'★イソクエン酸脱水素酵素＝TCA回路の律速。NADHとCO₂が出ます。'});
+A('AKG','α-KG','α-ケトグルタル酸',1075,330,{eff:{nadh:1},q:1,lp:'r',dest:1,d:'α-KG脱水素酵素複合体（PDHに似た仕組み）。NADHとCO₂。アミノ基転移でグルタミン酸とも行き来します。'});
+A('SCOA','スクシニル\nCoA','スクシニルCoA',1041,411,{eff:{atp:1},q:1,lp:'r',dest:1,d:'スクシニルCoAシンテターゼ。GTP（ATP相当）を1つ。TCA回路の基質レベルのリン酸化。'});
+A('SUC','コハク酸','コハク酸',960,445,{eff:{fadh:1},q:1,lp:'r',dest:1,d:'コハク酸脱水素酵素（SDH）でFADH₂。SDHは内膜にあり、電子伝達系の複合体IIでもあります。'});
+A('FUM','フマル酸','フマル酸',879,411,{q:1,lp:'l',d:'フマラーゼで水が付加されてリンゴ酸に。尿素回路ともつながる分子です。'});
+A('MAL','リンゴ酸','リンゴ酸',845,330,{eff:{nadh:1},q:1,lp:'l',dest:1,d:'リンゴ酸脱水素酵素でNADH。リンゴ酸はシャトルで細胞質とも行き来します。'});
+A('OAA','OAA','オキサロ酢酸',879,249,{q:1,lp:'t',dest:1,d:'TCA回路の出発点で終点。アスパラギン酸や糖新生とも関わる分かれ道。'});
+A('C2','複合体II','複合体II（コハク酸脱水素酵素）',845,520,{q:1,lp:'l',d:'TCA回路の酵素でもある内膜タンパク。FADH₂の電子をCoQへ。H⁺は汲み出しません。'});
+A('C1','複合体I','複合体I（NADH脱水素酵素）',750,670,{conv:'nadh',q:1,dest:1,d:'★NADHの電子を受け取る入口。持っているNADHをここでATPに換算します（1個＝2.5ATP）。'});
+A('COQ','CoQ','コエンザイムQ（ユビキノン）',845,605,{conv:'fadh',q:1,lp:'t',dest:1,d:'複合体I・IIの電子を受ける脂溶性キャリア。持っているFADH₂をここでATPに換算（1個＝1.5ATP）。'});
+A('C3','複合体III','複合体III（シトクロムbc1）',1035,605,{q:1,lp:'t',dest:1,d:'電子をシトクロムcへ渡しながらH⁺を膜間腔へ汲み出します。'});
+A('CYTC','シトクロムc','シトクロムc',1130,670,{ev:1,d:'膜間腔の水溶性キャリア。ここは体の中の出来事が起こる駅。'});
+A('C4','複合体IV','複合体IV（シトクロムcオキシダーゼ）',1035,735,{q:1,dest:1,d:'電子とH⁺をO₂に渡して水（H₂O）をつくります。最終電子受容体はO₂。'});
+A('ATPS','ATP合成酵素','ATP合成酵素（複合体V・F₀F₁）',845,735,{eff:{atp:3},q:1,dest:1,d:'H⁺が膜間腔から戻る流れで回り、ADP＋Pi→ATP。ここが最大の稼ぎ場。ATP+3。'});
+
+const EDGES=[
+ ['BLOOD','R1','blood'],['R1','R2','blood'],['R2','R3','blood'],['R3','ADIP','blood'],
+ ['BLOOD','GLC','gly'],['GLC','G6P','gly'],['G6P','F6P','gly'],['F6P','FBP','gly'],['FBP','G3P','gly'],['G3P','BPG','gly'],['BPG','PG3','gly'],['PG3','PEP','gly'],['PEP','PYR','gly'],
+ ['GLC','GLYC','ppp'],['GLYC','G6P','ppp'],['G6P','PPP1','ppp'],['PPP1','PPP2','ppp'],['PPP2','PPP3','ppp'],['PPP3','F6P','ppp'],
+ ['PYR','LAC','lac'],['LAC','CORI','lac'],['CORI','GNG','lac'],['GNG','R2','lac'],
+ ['GNG','ARG','urea'],['CPS','CITR','urea'],['CITR','ASS','urea'],['ASS','ARG','urea'],['ARG','ORN','urea'],['ORN','CPS','urea'],
+ ['ADIP','FACT','fa'],['FACT','CPT1','fa'],['CPT1','CPT2','fa'],['CPT2','BOX1','fa'],['BOX1','BOX2','fa'],['BOX2','ACOA','fa'],
+ ['PYR','MPC','pdh'],['MPC','PDH','pdh'],['PDH','ACOA','pdh'],['MPC','PC','pdh'],['PC','OAA','pdh'],
+ ['ACOA','CIT','tca'],['CIT','ISO','tca'],['ISO','AKG','tca'],['AKG','SCOA','tca'],['SCOA','SUC','tca'],['SUC','FUM','tca'],['FUM','MAL','tca'],['MAL','OAA','tca'],['OAA','CIT','tca'],
+ ['C1','COQ','etc'],['COQ','C3','etc'],['C3','CYTC','etc'],['CYTC','C4','etc'],['C4','ATPS','etc'],['ATPS','C1','etc'],['SUC','C2','etc'],['C2','COQ','etc'],['MAL','C1','etc']
+];
+const ADJ={};NODES.forEach(n=>ADJ[n.id]=[]);
+EDGES.forEach(([a,b])=>{ADJ[a].push(b);ADJ[b].push(a);});
+const DIST={};
+NODES.forEach(s=>{const d={[s.id]:0},q=[s.id];while(q.length){const u=q.shift();ADJ[u].forEach(v=>{if(!(v in d)){d[v]=d[u]+1;q.push(v);}});}DIST[s.id]=d;});
+const DESTS=NODES.filter(n=>n.dest).map(n=>n.id);
+
+/* ======================= 問題・イベント ======================= */
+// [駅ID, 問題, [正解, 誤1, 誤2, 誤3], 解説]  ★=国試で出やすい要点
+const QS=[
+['GLC','インスリンの刺激で細胞膜へ移動し、グルコースの取り込みを増やす輸送体はどれ？',['GLUT4（骨格筋・脂肪組織）','GLUT1（赤血球・脳）','GLUT2（肝臓・膵β細胞）','GLUT5（小腸のフルクトース輸送）'],'★GLUT4はインスリンで細胞内の小胞から膜へ出てきます。なぜ？ 食後に血糖を筋と脂肪へすばやく引き込んで下げるため。GLUT2は肝・膵β細胞で血糖値に応じて出入りします。'],
+['G6P','グルコースがリン酸化されると細胞の外へ出にくくなる理由は？',['リン酸基の負電荷で膜を通れず、輸送体にも認識されない','グルコースがグリコーゲンに変わるから','リン酸化で分子が大きくなり膜に入れなくなるから','ATPが膜の穴をふさぐから'],'細胞内にグルコースを閉じ込める仕組みです。保育園なら、入園したら名札をつけて勝手に外へ出られなくするイメージ。'],
+['G6P','グルコキナーゼ（肝臓）とヘキソキナーゼの違いで正しいのは？',['グルコキナーゼはKm（基質への親和性の指標）が高く、G6Pで阻害されない','ヘキソキナーゼは肝臓にだけ存在する','グルコキナーゼは低血糖のときに最もよく働く','どちらもATPを生成する'],'★グルコキナーゼは親和性が低い（Kmが高い）ので、食後に血糖が高くなったときに肝臓が大量のグルコースを処理するのに向きます。ヘキソキナーゼは多くの組織にあり、G6Pによる産物阻害を受けます。'],
+['FBP','解糖系の律速酵素（最も重要な調節点）はどれ？',['ホスホフルクトキナーゼ-1（PFK-1）','グルコース6-ホスファターゼ','クエン酸シンターゼ','ピルビン酸カルボキシラーゼ'],'★PFK-1。AMP・フルクトース2,6-ビスリン酸で活性化、ATP・クエン酸で阻害されます。なぜ？ エネルギー不足（AMP増）なら解糖を加速し、ATPが十分ならブレーキをかけるため。'],
+['G3P','解糖系でグルコース1分子から生じるNADHは何分子？',['2分子','1分子','4分子','0分子'],'G3P脱水素酵素の反応で三炭糖1個につき1NADH。グルコースは三炭糖2個に分かれるので2NADHです。'],
+['G3P','NAD⁺の材料となるビタミンはどれ？',['ナイアシン','ビタミンB2','パントテン酸','ビオチン'],'★NAD⁺/NADP⁺はナイアシン由来。トリプトファン約60mgからナイアシン1mgが体内で合成できます（ナイアシン当量）。FADはB2、CoAはパントテン酸です。'],
+['BPG','1,3-BPGから3-PGになるときATPがつくられます。この様式を何という？',['基質レベルのリン酸化','酸化的リン酸化','光リン酸化','脱共役'],'基質（高エネルギーリン酸化合物）から直接ADPにリン酸を渡す反応。酸素がなくても進むので、嫌気的でもATPが得られます。'],
+['PEP','赤血球がATPを得る主な経路はどれ？',['嫌気的解糖','TCA回路','β酸化','電子伝達系'],'★赤血球にはミトコンドリアがないので酸素を使った経路が使えず、解糖系（最終産物は乳酸）に頼ります。ピルビン酸キナーゼ欠損症は溶血性貧血の原因になります。'],
+['PYR','酸素が不足するとピルビン酸が乳酸になる最大の意義は？',['NAD⁺を再生して解糖系を続けるため','乳酸から直接ATPをつくるため','ピルビン酸を貯蔵するため','CO₂を放出するため'],'G3P脱水素酵素の反応でNAD⁺を使い切ると解糖系が止まります。LDHでNADHをNAD⁺に戻し、回転を維持します。'],
+['LAC','脚気（ビタミンB1欠乏）で血中のピルビン酸・乳酸が増える理由は？',['PDH複合体が働けず、ピルビン酸がアセチルCoAになれない','乳酸脱水素酵素が増えるから','糖新生が亢進するから','β酸化が止まるから'],'★PDHの補酵素チアミンピロリン酸（TPP＝ビタミンB1）が不足。ピルビン酸がたまり、一部が乳酸へ流れて乳酸アシドーシスになります。'],
+['CORI','コリ回路の説明として正しいのは？',['筋で生じた乳酸が肝でグルコースに作り直され、再び筋で使われる','肝で生じた乳酸が筋でグルコースになる','筋グリコーゲンが直接血糖になる','脂肪酸が肝でグルコースになる'],'運動中の筋は解糖で乳酸を出し、肝は糖新生でグルコースに戻します（約6ATP分を消費）。筋にはG6Paseがないので筋グリコーゲンは血糖になりません。'],
+['GNG','糖新生の材料にならないものはどれ？',['偶数鎖脂肪酸（由来のアセチルCoA）','乳酸','グリセロール','糖原性アミノ酸（アラニンなど）'],'★PDH反応は不可逆で、アセチルCoAからピルビン酸には戻れません。またTCA回路でアセチルCoAの2炭素はCO₂として出ていくため、OAAの正味の増加にならないのです。グリセロールは脂肪分解で出るので材料になります。'],
+['GNG','糖新生で解糖系の不可逆反応を迂回する酵素ではないものは？',['ヘキソキナーゼ','ピルビン酸カルボキシラーゼ','PEPカルボキシキナーゼ','グルコース6-ホスファターゼ'],'ヘキソキナーゼは解糖系の酵素です。迂回する酵素は、ピルビン酸カルボキシラーゼ（ビオチン）、PEPCK、F1,6-ビスホスファターゼ、G6Paseの4つ。'],
+['GLYC','骨格筋のグリコーゲンが血糖の維持に直接使えない理由は？',['筋にはグルコース6-ホスファターゼがない','筋にはグリコーゲンホスホリラーゼがない','筋にはインスリン受容体がない','筋は糖新生を行うから'],'★G6PをG6Paseで脱リン酸してグルコースとして血中に出せるのは肝・腎。筋は自分のために解糖系へ回します。血糖維持の担当は肝グリコーゲンです。'],
+['GLYC','食後にインスリンが促進する反応はどれ？',['グリコーゲン合成','グリコーゲン分解','糖新生','脂肪組織のHSLによる脂肪分解'],'インスリン＝貯蔵のホルモン。グリコーゲン合成・脂肪合成を促進し、糖新生・脂肪分解・グリコーゲン分解を抑えます。'],
+['PPP1','G6PD欠損症で起こりやすい病態は？',['溶血性貧血','巨赤芽球性貧血','くる病','夜盲症'],'★NADPH不足で還元型グルタチオンを再生できず、赤血球が酸化ストレス（ソラ豆・一部の薬剤など）で壊れやすくなります。'],
+['PPP1','NADPHの用途として誤りはどれ？',['電子伝達系に電子を渡して大量のATPを産生する','脂肪酸・コレステロールの合成','グルタチオンの還元（抗酸化）','薬物代謝（P450）'],'NADPHは還元的な合成と抗酸化に使う還元力。電子伝達系に渡してATPをつくるのはNADH・FADH₂です。'],
+['PPP2','リボース5-リン酸が材料になるものは？',['ヌクレオチド（核酸）','コレステロール','ケトン体','グリコーゲン'],'PRPPを介してヌクレオチド合成へ。細胞分裂のさかんな組織ほどPPPが重要です。'],
+['PPP3','トランスケトラーゼの補酵素と、その材料となるビタミンは？',['TPP（ビタミンB1）','FAD（ビタミンB2）','PLP（ビタミンB6）','ビオチン'],'★TPPはビタミンB1。B1欠乏の評価に赤血球トランスケトラーゼ活性が使われます。PDH・α-KGDHも同じTPP依存です。'],
+['ORN','尿素回路の主な意義は？',['有毒なアンモニアを尿素にして排泄する','アミノ酸を合成する','脂肪酸を分解する','ATPを大量に産生する'],'★肝臓で行います。NH₃は神経毒性があり、ATPは消費します（約4ATP相当）。尿素回路の酵素欠損は高アンモニア血症→意識障害の原因に。'],
+['CPS','CPS-Iを活性化する因子は？',['N-アセチルグルタミン酸','クエン酸','尿素','マロニルCoA'],'★N-アセチルグルタミン酸はアルギニンで増えます。タンパク質を多く摂ってアンモニアが増えるほど、尿素回路が動くようにできています。'],
+['ASS','尿素の2つの窒素原子の由来は？',['アンモニア（CPS-I経由）とアスパラギン酸','グルタミンとアラニン','2つともアルギニン','尿酸とクレアチニン'],'アスパラギン酸が2つ目のNを供給し、アルギニノコハク酸になります。そのあとフマル酸が外れてアルギニンに。このフマル酸がTCA回路との接点です。'],
+['ARG','尿素を生成する酵素はどれ？',['アルギナーゼ','ウレアーゼ','グルタミナーゼ','オルニチントランスカルバミラーゼ'],'アルギニン→オルニチン＋尿素。ウレアーゼは細菌の酵素です。'],
+['ADIP','脂肪組織のホルモン感受性リパーゼ（HSL）を活性化するのは？',['アドレナリン・グルカゴン','インスリン','アルブミン','マロニルCoA'],'空腹・運動時に脂肪を動員するスイッチ。インスリンは抑制します。遊離脂肪酸はアルブミンに結合して血中を運ばれます。'],
+['FACT','脂肪酸の活性化（アシルCoA化）で消費されるエネルギーは？',['ATP1分子（AMPとPPiに分解）＝高エネルギーリン酸結合2つ分','ATP2分子（ADP2つ）','NADH1分子','消費しない'],'★ATP→AMP＋PPi。実質ATP2分子分です。だからパルミチン酸の正味ATPは 108−2＝106（NADH2.5・FADH₂1.5で計算）。'],
+['CPT1','CPT-I（β酸化の律速）を阻害する物質は？',['マロニルCoA','アセチルCoA','AMP','カルニチン'],'★マロニルCoAは脂肪酸合成の最初の中間体。合成と分解が同時に進む「むだ」を防ぐため、合成中はCPT-Iを止めます。'],
+['BOX1','β酸化1回転で生じるものの組合せは？',['FADH₂×1・NADH×1・アセチルCoA×1','NADH×3・FADH₂×1','ATP×2','FADH₂×2'],'アシルCoA脱水素酵素（FAD）でFADH₂、ヒドロキシアシルCoA脱水素酵素（NAD⁺）でNADH、チオラーゼでアセチルCoAが外れて炭素が2つ短くなります。'],
+['BOX2','パルミチン酸（C16）が完全にアセチルCoAになるまでのβ酸化の回転数は？',['7回転（アセチルCoAは8個）','8回転','16回転','4回転'],'★C16→C14→…→C2。7回転で8個のアセチルCoAができます。'],
+['MPC','TCA回路の酵素が主に存在する場所は？',['ミトコンドリアのマトリックス','細胞質','ミトコンドリア外膜','核'],'マトリックスです。例外はコハク酸脱水素酵素で、内膜に埋まっています（複合体II）。'],
+['PDH','PDH複合体に必要なビタミンの組合せは？',['ビタミンB1・B2・ナイアシン・パントテン酸','ビタミンB6・B12・葉酸・ビオチン','ビタミンA・D・E・K','ビタミンC・B6・B12・葉酸'],'★補酵素は TPP（B1）・FAD（B2）・NAD⁺（ナイアシン）・CoA（パントテン酸）・リポ酸。α-KGDHも同じ構成です。'],
+['ACOA','飢餓時に肝臓でアセチルCoAから作られ、脳のエネルギー源にもなるのは？',['ケトン体','グルコース','乳酸','尿素'],'飢餓では糖新生にOAAが使われ、アセチルCoAがTCA回路に入りにくくなります。余ったアセチルCoAはケトン体（アセト酢酸・β-ヒドロキシ酪酸）に。脳は長期の飢餓でケトン体を利用します。'],
+['ACOA','CoAの構成成分になるビタミンは？',['パントテン酸','ビタミンB6','ビタミンB12','葉酸'],'CoA＝パントテン酸＋ADP＋システアミン。'],
+['PC','ピルビン酸カルボキシラーゼの補酵素は？',['ビオチン','TPP','ピリドキサールリン酸','葉酸'],'★ビオチン（ビタミンB7）。生卵白のアビジンはビオチンを強く結合して欠乏の原因になります。アセチルCoAで活性化されます。'],
+['CIT','TCA回路1周（アセチルCoA1分子）で放出されるCO₂は？',['2分子','1分子','3分子','0分子'],'イソクエン酸→α-KGと、α-KG→スクシニルCoAの2か所で出ます。'],
+['CIT','TCA回路1周で生じる還元型補酵素とGTPの組合せは？',['NADH×3・FADH₂×1・GTP×1','NADH×2・FADH₂×2・GTP×1','NADH×1・FADH₂×3・GTP×2','NADH×4・FADH₂×0・GTP×0'],'★3×2.5＋1.5＋1＝約10ATP相当。TCA回路の1周は、アセチルCoA1分子ぶんです。'],
+['ISO','TCA回路の主な律速酵素は？',['イソクエン酸脱水素酵素','コハク酸脱水素酵素','フマラーゼ','アコニターゼ'],'★ADPで活性化、ATP・NADHで阻害されます。エネルギーが足りないときに回転が上がるしくみ。'],
+['AKG','α-ケトグルタル酸脱水素酵素複合体の補酵素に含まれないのは？',['ビオチン','TPP','リポ酸','FAD'],'PDHと同じ5つの補酵素（TPP・リポ酸・CoA・FAD・NAD⁺）。ビオチンはカルボキシラーゼの補酵素です。'],
+['SCOA','TCA回路で基質レベルのリン酸化によりGTPをつくる酵素は？',['スクシニルCoAシンテターゼ','コハク酸脱水素酵素','リンゴ酸脱水素酵素','クエン酸シンターゼ'],'スクシニルCoAのチオエステル結合の高エネルギーを使ってGDP＋Pi→GTPをつくります。'],
+['SUC','コハク酸→フマル酸でFADH₂をつくる酵素について正しいのは？',['電子伝達系の複合体IIでもある内膜の酵素','マトリックスの可溶性酵素','NADHを産生する','補酵素はビタミンB1'],'★FAD（ビタミンB2）を補酵素にもつ内膜の酵素で、そのまま複合体IIです。'],
+['FUM','尿素回路とTCA回路をつなぐ化合物は？',['フマル酸','クエン酸','リンゴ酸','コハク酸'],'アルギニノコハク酸→アルギニン＋フマル酸。フマル酸はTCA回路に入ります。'],
+['MAL','細胞質のNADHの電子をNADHの形でミトコンドリアに渡す（約2.5ATP）シャトルは？',['リンゴ酸-アスパラギン酸シャトル（肝・心）','グリセロール3-リン酸シャトル（骨格筋・脳）','カルニチンシャトル','クエン酸シャトル'],'★グリセロール3-リン酸シャトルは電子をFADH₂として渡すので約1.5ATPにとどまります。'],
+['OAA','アミノ基転移酵素（AST・ALT）の補酵素になるビタミンは？',['ビタミンB6（PLP）','ビタミンB1','ナイアシン','ビタミンB12'],'★ASTはOAA⇄アスパラギン酸、ALTはピルビン酸⇄アラニン。肝障害で血中のAST・ALTが上がります。'],
+['C1','複合体Iを阻害する殺虫剤・魚毒は？',['ロテノン','アンチマイシンA','シアン化物','オリゴマイシン'],'複合体I＝ロテノン、III＝アンチマイシンA、IV＝シアン化物・一酸化炭素、ATP合成酵素＝オリゴマイシン。'],
+['C1','NADH1分子から得られるATPの代表値（現行の多くの教科書）は？',['約2.5','約1','約4','約6'],'★古い教科書はNADH＝3・FADH₂＝2で、グルコース1分子＝36〜38ATP。新しい値では約30〜32ATPです。どちらで習ったか要確認。'],
+['COQ','FADH₂1分子から得られるATPの代表値は？',['約1.5','約2.5','約4','約0.5'],'FADH₂の電子は複合体Iを通らずCoQに入るため、H⁺の汲み出しが少なく、NADHより少なくなります。'],
+['C2','電子伝達系の複合体のうち、H⁺を汲み出さないのは？',['複合体II','複合体I','複合体III','複合体IV'],'★複合体IIは電子をCoQに渡すだけ。H⁺を汲み出すのはI・III・IVです。'],
+['C3','H⁺を膜間腔へ汲み出す複合体の組合せは？',['I・III・IV','I・II・III','II・III・IV','I・II・IV'],'★I・III・IVがポンプ。この濃度差（プロトン勾配）でATP合成酵素が回ります。'],
+['C4','シアン化物（青酸）が阻害する複合体は？',['複合体IV（シトクロムcオキシダーゼ）','複合体I','複合体III','ATP合成酵素'],'O₂に電子を渡せなくなり、細胞呼吸が止まります。一酸化炭素・アジ化物も複合体IVを阻害します。'],
+['ATPS','ATP合成酵素（F₀F₁）の阻害薬はどれ？',['オリゴマイシン','ロテノン','2,4-ジニトロフェノール（DNP）','アンチマイシンA'],'オリゴマイシンはF₀を塞ぎます。DNPはH⁺勾配を壊す脱共役剤で、作用が違います。'],
+['ATPS','脱共役剤（DNP、UCP1など）の作用は？',['H⁺勾配を消し、ATPをつくらず熱を出す','ATP合成酵素を直接阻害する','電子伝達を完全に止める','H⁺を膜間腔に汲み出す'],'★褐色脂肪細胞のUCP1は寒冷時の熱産生（ふるえない熱産生）に使われます。電子伝達は進むのに、ATPはつくられません。']
+];
+const EVENTS=[
+ {t:'インスリン分泌（食後）',d:'血糖が上がってインスリンが出ました。GLUT4で取り込みが進み、解糖系とグリコーゲン合成が活発に。',fx:'ATP +2',run:p=>{gain(p,{atp:2});}},
+ {t:'グルカゴン分泌（空腹）',d:'肝臓で糖新生とグリコーゲン分解がオンに。糖新生の駅へワープ！',fx:'ワープ',tp:'GNG'},
+ {t:'アドレナリン分泌（運動・緊張）',d:'グリコーゲンホスホリラーゼが活性化。グリコーゲンの駅へワープ！',fx:'ワープ',tp:'GLYC'},
+ {t:'酸素が足りない！（激しい運動）',d:'ミトコンドリアで酸素が使えず、嫌気的解糖へ。乳酸の駅へワープ！',fx:'ワープ',tp:'LAC'},
+ {t:'ビタミンB1が不足（脚気）',d:'PDH、α-KGDH、トランスケトラーゼがTPP不足で働けません。次の1回は休み。',fx:'1回休み',run:p=>{p.skip=1;}},
+ {t:'シアン中毒',d:'複合体IVが阻害され、ATP合成が止まります。ATP−3。',fx:'ATP −3',run:p=>{gain(p,{atp:-3});}},
+ {t:'活性酸素（ROS）が発生',d:'NADPHがあれば還元型グルタチオンを再生して守れます。NADPHを1つ持っていれば消費して無傷、なければATP−3。',fx:'NADPH −1 / または ATP −3',run:p=>{if(p.nadph>0){gain(p,{nadph:-1});}else{gain(p,{atp:-3});}}},
+ {t:'寒冷刺激（褐色脂肪のUCP1）',d:'H⁺勾配が熱に変わり、ATPはつくられません。ATP−2。',fx:'ATP −2',run:p=>{gain(p,{atp:-2});}},
+ {t:'ごちそうを食べた',d:'栄養がたっぷり入りました。ATP+3。',fx:'ATP +3',run:p=>{gain(p,{atp:3});}},
+ {t:'生卵白ばかり食べた（アビジン）',d:'アビジンがビオチンを結合して欠乏に。ピルビン酸カルボキシラーゼなどが低下。ATP−2。',fx:'ATP −2',run:p=>{gain(p,{atp:-2});}}
+];
+
+/* ======================= 状態 ======================= */
+const $=s=>document.querySelector(s);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const fmt=n=>Number.isInteger(n)?String(n):n.toFixed(1);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+const COLORS=['#e03c31','#2fa84f','#f08c00','#7a4fd0'];const EMOJI=['🍎','🍏','🍊','🍇'];
+let G=null;let zoomed=true;
+
+function newGame(humans,cpus,rounds){
+  const players=[];const total=humans+cpus;
+  for(let i=0;i<total;i++){
+    players.push({i,name:i<humans?(humans===1?'あなた':'P'+(i+1)):'CPU'+(i-humans+1),human:i<humans,color:COLORS[i],emoji:EMOJI[i],
+      pos:'BLOOD',prev:null,atp:10,nadh:0,fadh:0,nadph:0,skip:0,arr:0,qOk:0,qAll:0});
+  }
+  G={players,turn:0,rounds,dest:null,seen:new Set(),missed:[],busy:false};
+  G.dest=pickDest();
+}
+function pickDest(){
+  const occupied=new Set(G.players.map(p=>p.pos));
+  const c=DESTS.filter(id=>!occupied.has(id)&&id!==G.dest&&G.players.every(p=>DIST[p.pos][id]>=3));
+  const pool=c.length?c:DESTS.filter(id=>id!==G.dest);
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+
+/* ======================= 描画 ======================= */
+const svg=$('#board');
+function labelSvg(n){
+  if(!n.n)return'';const L=n.n.split('\n');let x=0,y=0,a='middle';
+  if(n.lp==='b'){y=42;}else if(n.lp==='t'){y=-32-(L.length-1)*16;}
+  else if(n.lp==='l'){x=-33;a='end';y=5-(L.length-1)*8;}else{x=33;a='start';y=5-(L.length-1)*8;}
+  return`<text class="lbl" x="${x}" y="${y}" text-anchor="${a}">${L.map((s,i)=>`<tspan x="${x}" dy="${i?16:0}">${s}</tspan>`).join('')}</text>`;
+}
+function kindOf(n){
+  if(n.road)return'road';if(n.start)return'start';if(n.ev)return'event';if(n.conv)return'conv';
+  const e=n.eff||{};
+  if(e.atp>0)return'gain';if(e.atp<0)return'cost';
+  if(e.nadph)return'nadph';if(e.fadh&&!e.nadh)return'fadh';if(e.nadh)return'nadh';return'plain';
+}
+function inText(n){
+  const e=n.eff||{};
+  if(n.ev)return'！';if(n.conv)return'⚡';if(n.road)return'';
+  const parts=[];
+  if(e.atp)parts.push((e.atp>0?'+':'−')+Math.abs(e.atp));
+  if(e.nadph)parts.push('P+'+e.nadph);
+  if(e.nadh&&e.fadh)return'N F';
+  if(e.nadh)parts.push('N+'+e.nadh);
+  if(e.fadh)parts.push('F+'+e.fadh);
+  return parts.join(' ');
+}
+function drawBoard(){
+  let h='';
+  h+=`<rect class="zone-cyto" x="10" y="10" width="665" height="780" rx="40"/>`;
+  h+=`<rect class="zone-mito" x="688" y="10" width="502" height="780" rx="70"/>`;
+  h+=`<rect class="zone-mem" x="700" y="488" width="478" height="292" rx="46"/>`;
+  h+=`<rect class="zone-liver" x="150" y="152" width="280" height="300" rx="36"/>`;
+  h+=`<text class="zlabel" x="28" y="780">細胞質</text>`;
+  h+=`<text class="zlabel" x="1172" y="40" text-anchor="end">ミトコンドリア マトリックス</text>`;
+  h+=`<text class="zlabel" x="1166" y="512" text-anchor="end">内膜（電子伝達系）</text>`;
+  h+=`<text class="zlabel" x="162" y="176" style="fill:#7a4fd0">肝臓</text>`;
+  EDGES.forEach(([a,b,l])=>{const A_=byId[a],B_=byId[b];h+=`<line class="edge" x1="${A_.x}" y1="${A_.y}" x2="${B_.x}" y2="${B_.y}" stroke="${LINES[l]}"/>`;});
+  NODES.forEach(n=>{
+    const k=kindOf(n);const r=n.road?13:25;
+    h+=`<g class="node k-${k}" data-id="${n.id}" transform="translate(${n.x},${n.y})" ${n.road?'':'tabindex="-1"'}>`;
+    h+=`<circle class="destring" r="${r+11}"/>`;
+    h+=`<circle class="c" r="${r}"/>`;
+    if(!n.road)h+=`<text class="in">${inText(n)}</text>`;
+    if(n.q)h+=`<circle class="qb" cx="${r-3}" cy="${-r+3}" r="9"/><text class="qt" x="${r-3}" y="${-r+3}">?</text>`;
+    h+=`<text class="destflag" x="0" y="${-r-14}" text-anchor="middle">🚩</text>`;
+    h+=labelSvg(n);
+    h+=`</g>`;
+  });
+  h+=`<g id="tokens"></g><g id="fxl"></g>`;
+  svg.innerHTML=h;
+  svg.querySelectorAll('.node').forEach(g=>g.addEventListener('click',()=>onNodeClick(g.dataset.id)));
+}
+function nodeEl(id){return svg.querySelector(`.node[data-id="${id}"]`);}
+function renderTokens(){
+  $('#tokens').innerHTML=G.players.map(p=>`<g class="tok" id="tok${p.i}"><circle r="14" fill="${p.color}"/><text>${p.emoji}</text></g>`).join('');
+  G.players.forEach(placeToken);
+}
+function placeToken(p){
+  const n=byId[p.pos];const here=G.players.filter(q=>q.pos===p.pos);const idx=here.indexOf(p);
+  const dx=(idx-(here.length-1)/2)*26;const dy=-(n.road?22:40);
+  const t=$('#tok'+p.i);t.style.transform=`translate(${n.x+dx}px,${n.y+dy}px)`;
+}
+function markCur(p){G.players.forEach(q=>{const t=$('#tok'+q.i);if(t)t.classList.toggle('cur',q===p);});}
+function markDest(){svg.querySelectorAll('.node.dest').forEach(g=>g.classList.remove('dest'));const g=nodeEl(G.dest);if(g){g.classList.add('dest');g.parentNode.appendChild(g);$('#tokens').parentNode.appendChild($('#tokens'));$('#fxl').parentNode.appendChild($('#fxl'));}}
+function fx(id,text,color){
+  const n=byId[id];const el=document.createElementNS('http://www.w3.org/2000/svg','text');
+  el.setAttribute('class','fx');el.setAttribute('x',n.x);el.setAttribute('y',n.y-58);el.setAttribute('fill',color||'#1d6fe8');el.textContent=text;
+  $('#fxl').appendChild(el);setTimeout(()=>el.remove(),1500);
+}
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600);}
+
+/* カメラ（viewBoxをなめらかに動かす） */
+let cam={x:0,y:0,w:1200,h:800},camRaf=0;
+function camTo(t,ms=480){
+  cancelAnimationFrame(camRaf);const s={...cam};const t0=performance.now();
+  const step=now=>{const k=Math.min(1,(now-t0)/ms);const e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+    for(const p of['x','y','w','h'])cam[p]=s[p]+(t[p]-s[p])*e;
+    svg.setAttribute('viewBox',`${cam.x} ${cam.y} ${cam.w} ${cam.h}`);if(k<1)camRaf=requestAnimationFrame(step);};
+  camRaf=requestAnimationFrame(step);
+}
+function focusOn(id,ms){
+  const r=svg.getBoundingClientRect();const asp=(r.width/r.height)||1.5;
+  if(!zoomed){const w=Math.max(1200,800*asp),h=w/asp;camTo({x:(1200-w)/2,y:(800-h)/2,w,h},ms);return;}
+  const w=asp<1?430:640,h=w/asp;const n=byId[id];
+  const x=Math.min(Math.max(n.x-w/2,-30),1230-w),y=Math.min(Math.max(n.y-h/2+20,-20),820-h);
+  camTo({x:w>1230?-15:x,y:h>840?-20:y,w,h},ms);
+}
+
+/* ======================= HUD ======================= */
+function curPlayer(){return G.players[G.turn%G.players.length];}
+function updateHUD(){
+  const n=G.players.length;const day=Math.min(G.rounds,Math.floor(G.turn/n)+1);
+  $('#day').textContent=`${day}日目 / ${G.rounds}日`;
+  const p=curPlayer();const dn=byId[G.dest];const d=DIST[p.pos][G.dest];
+  $('#dest').innerHTML=`<span class="chip">目的地</span><span>🚩 ${dn.f}</span><span style="color:var(--muted);font-weight:500">あと${d}マス</span>`;
+  $('#players').innerHTML=G.players.map(q=>`<div class="pcard${q===p?' cur':''}" style="--pc:${q.color}"><div class="nm">${q.emoji} ${q.name}${q.skip?'（休み）':''}</div><div class="atp">${fmt(q.atp)}<small>ATP</small></div><div class="tk"><span class="n">NADH ${q.nadh}</span><span class="f">FADH₂ ${q.fadh}</span><span class="p">NADPH ${q.nadph}</span></div></div>`).join('');
+}
+function gain(p,e,nodeId){
+  const at=nodeId||p.pos;
+  if(e.atp){p.atp+=e.atp;fx(at,`${e.atp>0?'+':'−'}${Math.abs(e.atp)} ATP`,e.atp>0?'#1d6fe8':'#d92d20');}
+  if(e.nadh){p.nadh+=e.nadh;fx(at,`NADH +${e.nadh}`,'#0f8f87');}
+  if(e.fadh){p.fadh+=e.fadh;fx(at,`FADH₂ +${e.fadh}`,'#d97a00');}
+  if(e.nadph){p.nadph+=e.nadph;if(e.nadph>0)fx(at,`NADPH +${e.nadph}`,'#8a3cc0');else fx(at,`NADPH ${e.nadph}`,'#8a3cc0');}
+  updateHUD();
+}
+function effChips(e){
+  if(!e)return'';const c=[];
+  if(e.atp)c.push(`<b class="atp${e.atp<0?' neg':''}">ATP ${e.atp>0?'+':'−'}${Math.abs(e.atp)}</b>`);
+  if(e.nadh)c.push(`<b class="nadh">NADH +${e.nadh}</b>`);
+  if(e.fadh)c.push(`<b class="fadh">FADH₂ +${e.fadh}</b>`);
+  if(e.nadph)c.push(`<b class="nadph">NADPH +${e.nadph}</b>`);
+  return c.length?`<div class="eff">${c.join('')}</div>`:'';
+}
+
+/* ======================= モーダル ======================= */
+function showCard(html,buttons){
+  return new Promise(res=>{
+    const card=$('#card');card.innerHTML=html+`<div class="btns">${buttons.map((b,i)=>`<button class="btn ${b.cls||''}" type="button" data-i="${i}">${b.t}</button>`).join('')}</div>`;
+    $('#overlay').hidden=false;card.scrollTop=0;
+    card.querySelectorAll('.btns .btn').forEach(b=>b.onclick=()=>{$('#overlay').hidden=true;res(+b.dataset.i);});
+    const f=card.querySelector('.btns .btn');if(f)f.focus({preventScroll:true});
+  });
+}
+function pickQ(nodeId){
+  const idx=QS.map((q,i)=>i);
+  let c=nodeId?idx.filter(i=>QS[i][0]===nodeId&&!G.seen.has(i)):[];
+  if(!c.length)c=idx.filter(i=>!G.seen.has(i)&&(!nodeId||QS[i][0]===nodeId));
+  if(!c.length&&nodeId)c=idx.filter(i=>QS[i][0]===nodeId);
+  if(!c.length)c=idx.filter(i=>!G.seen.has(i));
+  if(!c.length){G.seen.clear();c=idx;}
+  const i=c[Math.floor(Math.random()*c.length)];G.seen.add(i);return QS[i];
+}
+async function askQuiz(p,q,title,reward){
+  const opts=shuffle(q[2].map((t,i)=>({t,ok:i===0})));
+  const card=$('#card');
+  card.innerHTML=`<span class="tag">${title}</span><div class="q">${q[1]}</div><div class="opts">${opts.map((o,i)=>`<button class="opt" type="button" data-i="${i}">${o.t}</button>`).join('')}</div><div id="qres"></div>`;
+  $('#overlay').hidden=false;card.scrollTop=0;
+  const pick=await new Promise(res=>card.querySelectorAll('.opt').forEach(b=>b.onclick=()=>res(+b.dataset.i)));
+  const ok=opts[pick].ok;
+  card.querySelectorAll('.opt').forEach((b,i)=>{b.disabled=true;if(opts[i].ok)b.classList.add('ok');else if(i===pick)b.classList.add('ng');});
+  p.qAll++;if(ok){p.qOk++;p.atp+=reward;}
+  else G.missed.push({who:p.name,q:q[1],a:q[2][0],e:q[3],node:byId[q[0]].f});
+  $('#qres').innerHTML=`<div class="verdict ${ok?'ok':'ng'}">${ok?`正解！ ATP +${reward}`:'ざんねん。正解は「'+q[2][0]+'」'}</div><div class="expl">${q[3]}</div><div class="btns"><button class="btn primary" type="button" id="qnext">つぎへ</button></div>`;
+  const nb=$('#qnext');nb.focus({preventScroll:true});
+  await new Promise(res=>nb.onclick=res);
+  $('#overlay').hidden=true;
+  if(ok){fx(p.pos,`+${reward} ATP`,'#1d6fe8');}
+  updateHUD();return ok;
+}
+
+/* ======================= ゲーム進行 ======================= */
+let choiceResolve=null,choiceSet=null;
+function onNodeClick(id){if(choiceSet&&choiceSet.includes(id)){const r=choiceResolve;clearChoice();r(id);}}
+function clearChoice(){svg.querySelectorAll('.node.choice').forEach(g=>{g.classList.remove('choice');g.setAttribute('tabindex','-1');});choiceResolve=null;choiceSet=null;}
+function pickNode(opts){
+  return new Promise(res=>{choiceSet=opts;choiceResolve=res;opts.forEach(id=>{const g=nodeEl(id);g.classList.add('choice');g.setAttribute('tabindex','0');});});
+}
+function cpuChoose(p,opts){
+  if(Math.random()<.8){const best=Math.min(...opts.map(o=>DIST[o][G.dest]));const c=opts.filter(o=>DIST[o][G.dest]===best);return c[Math.floor(Math.random()*c.length)];}
+  return opts[Math.floor(Math.random()*opts.length)];
+}
+function waitRoll(){
+  const b=$('#rollBtn');
+  return new Promise(res=>{b.disabled=false;b.focus({preventScroll:true});b.onclick=()=>{b.disabled=true;res();};});
+}
+async function rollDie(){
+  const die=$('#die');die.classList.add('roll');
+  for(let i=0;i<7;i++){die.textContent=1+Math.floor(Math.random()*6);await sleep(80);}
+  const v=1+Math.floor(Math.random()*6);die.classList.remove('roll');die.textContent=v;return v;
+}
+async function takeTurn(p){
+  markCur(p);updateHUD();focusOn(p.pos);await sleep(500);
+  if(p.human){toast(`${p.emoji} ${p.name}の番です。サイコロを振ろう`);await waitRoll();}
+  else{toast(`${p.emoji} ${p.name}の番`);await sleep(650);}
+  let steps=await rollDie();await sleep(250);
+  let arrived=false;
+  while(steps>0){
+    const opts=ADJ[p.pos].filter(x=>x!==p.prev);
+    let next;
+    if(opts.length===1)next=opts[0];
+    else if(p.human){toast(`あと${steps}マス。進む方向を選んでね`);next=await pickNode(opts);}
+    else next=cpuChoose(p,opts);
+    p.prev=p.pos;p.pos=next;steps--;
+    placeToken(p);focusOn(p.pos,300);updateHUD();await sleep(340);
+    if(p.pos===G.dest){arrived=true;break;}
+  }
+  if(arrived)toast(`🚩 ${p.name}が目的地に到着！`);
+  await landing(p,arrived);
+}
+async function landing(p,arrived){
+  const nd=byId[p.pos];const eff=nd.eff||{};
+  if(p.human){
+    const e=nd.start?'':'';
+    await showCard(`<span class="tag">${nd.n.replace(/\n/g,' ')||'血流'}</span><h2>${nd.f}</h2><p>${nd.d}</p>${effChips(eff)}`,[{t:nd.q?'クイズに進む':'つぎへ',cls:'primary'}]);
+  }else toast(`${p.emoji} ${p.name} → ${nd.f}`);
+  if(Object.keys(eff).length)gain(p,eff);
+  if(nd.conv)await convert(p,nd);
+  if(nd.ev)await doEvent(p);
+  if(nd.q&&byId[p.pos]===nd){
+    if(p.human)await askQuiz(p,pickQ(nd.id),nd.f,3);
+    else{const ok=Math.random()<.5;if(ok){p.atp+=3;fx(p.pos,'+3 ATP','#1d6fe8');}await sleep(400);updateHUD();}
+  }
+  if(arrived&&p.pos===G.dest)await arrival(p);
+  await sleep(250);
+}
+async function convert(p,nd){
+  const isN=nd.conv==='nadh';const have=isN?p.nadh:p.fadh;const rate=isN?2.5:1.5;const name=isN?'NADH':'FADH₂';
+  if(have>0){
+    const a=have*rate;
+    if(isN)p.nadh=0;else p.fadh=0;p.atp+=a;fx(p.pos,`+${fmt(a)} ATP`,'#1f9d55');updateHUD();
+    if(p.human)await showCard(`<span class="tag">酸化的リン酸化</span><h2>${name}をATPに換算！</h2><p>${name}×${have} → ATP +${fmt(a)}（1個＝${rate}ATP）</p><p class="sub">${isN?'NADHは複合体Iから電子を渡し、H⁺を3か所で汲み出すぶん多くATPになります。':'FADH₂は複合体IIやETFからCoQに入るので、汲み出すH⁺が少なく、NADHより小さくなります。'}</p>`,[{t:'つぎへ',cls:'primary'}]);
+    else toast(`${p.name}が${name}×${have}を換算 +${fmt(a)}ATP`);
+  }else{
+    if(p.human)await showCard(`<span class="tag">酸化的リン酸化</span><h2>運ぶ${name}がありません</h2><p>TCA回路・解糖系・β酸化で${name}を集めてから来ると、ここでATPになります。</p>`,[{t:'つぎへ',cls:'primary'}]);
+  }
+}
+async function doEvent(p){
+  const ev=EVENTS[Math.floor(Math.random()*EVENTS.length)];
+  if(p.human)await showCard(`<span class="tag">できごと</span><h2>${ev.t}</h2><p>${ev.d}</p><div class="eff"><b class="atp" style="background:#8e44ad">${ev.fx}</b></div>`,[{t:'つぎへ',cls:'primary'}]);
+  else toast(`${p.emoji} ${p.name}：${ev.t}`);
+  if(ev.run)ev.run(p);
+  if(ev.tp){p.prev=null;p.pos=ev.tp;placeToken(p);focusOn(p.pos);await sleep(700);await landing(p,p.pos===G.dest);}
+  updateHUD();
+}
+async function arrival(p){
+  p.arr++;p.atp+=10;fx(p.pos,'+10 ATP','#e0245e');updateHUD();
+  if(p.human){
+    await showCard(`<span class="tag">目的地ボーナス</span><h2>🎉 一番乗り！</h2><p>${byId[p.pos].f}に最初に到着しました。ATP +10。さらにボーナス問題に挑戦できます。</p>`,[{t:'ボーナス問題へ',cls:'primary'}]);
+    await askQuiz(p,pickQ(null),'ボーナス問題',5);
+  }else{toast(`${p.name}が目的地ボーナス +10 ATP`);await sleep(700);}
+  G.dest=pickDest();markDest();updateHUD();
+  toast(`次の目的地：🚩 ${byId[G.dest].f}`);await sleep(900);
+}
+async function gameLoop(){
+  const n=G.players.length;
+  while(G.turn<G.rounds*n){
+    const p=curPlayer();
+    if(p.skip>0){p.skip--;toast(`${p.emoji} ${p.name}は休み`);updateHUD();await sleep(900);G.turn++;continue;}
+    await takeTurn(p);G.turn++;updateHUD();
+  }
+  await endGame();
+}
+function reviewText(){
+  if(!G.missed.length)return'間違えた問題はありません。';
+  return G.missed.map((m,i)=>`${i+1}. 【${m.node}】${m.q}\n  答え：${m.a}\n  ${m.e}`).join('\n\n');
+}
+async function endGame(){
+  focusOn('ATPS');
+  const rank=G.players.slice().sort((a,b)=>b.atp-a.atp);
+  const hum=G.players.filter(p=>p.human);
+  const stat=hum.map(p=>`${p.emoji} ${p.name}：クイズ ${p.qOk}/${p.qAll} 正解、目的地 ${p.arr}回`).join('<br>');
+  const html=`<span class="tag">ゲーム終了</span><h2>${rank[0].emoji} ${rank[0].name}の勝ち！</h2>
+  <table class="rank">${rank.map((p,i)=>`<tr><td>${i+1}位</td><td>${p.emoji} ${p.name}</td><td>${fmt(p.atp)}</td></tr>`).join('')}</table>
+  <p class="sub">得点はATPのみ。使い切れなかったNADH・FADH₂は点になりません（電子伝達系へ届けよう）。</p>
+  <p>${stat}</p>
+  <details ${G.missed.length?'open':''}><summary>復習リスト（間違えた問題 ${G.missed.length}件）</summary>${G.missed.length?G.missed.map(m=>`<p><b>${m.q}</b><br>答え：${m.a}<br><span class="sub">${m.e}</span></p>`).join(''):'<p>全問正解、または出題なしです。</p>'}</details>`;
+  while(true){
+    const i=await showCard(html,[{t:'もう一度あそぶ',cls:'primary'},{t:'復習メモをコピー',cls:'ghost'}]);
+    if(i===0){showSetup();return;}
+    const txt=reviewText();let copied=false;
+    try{await navigator.clipboard.writeText(txt);copied=true;}catch(e){}
+    if(copied)toast('復習メモをコピーしました');
+    else{await showCard(`<span class="tag">復習メモ</span><p class="sub">選択してコピーしてください。</p><textarea id="rv" readonly>${txt.replace(/</g,'&lt;')}</textarea>`,[{t:'とじる'}]);}
+  }
+}
+
+/* ======================= セットアップ・ルール ======================= */
+function legendHtml(){
+  const sw=(c,t)=>`<span><i class="sw" style="background:${c}"></i>${t}</span>`;
+  const ln=(k)=>`<span><i class="ln" style="background:${LINES[k]}"></i>${LINE_NAMES[k]}</span>`;
+  return`<h3>駅の色</h3><div class="legend">${sw('#f2c200','スタート（食事）')}${sw('#1d6fe8','ATPが増える')}${sw('#d92d20','ATPを使う（投資）')}${sw('#0f8f87','NADHが手に入る（N）')}${sw('#d97a00','FADH₂が手に入る（F）')}${sw('#8a3cc0','NADPHが手に入る（P）')}${sw('#1f9d55','ATPに換算する⚡')}${sw('#8e44ad','できごと！')}${sw('#ffd23f','？マーク＝クイズ')}${sw('#fff','ふつうの駅')}</div><h3>路線</h3><div class="legend">${Object.keys(LINE_NAMES).map(ln).join('')}</div>`;
+}
+function showRules(){
+  return showCard(`<h2>あそび方</h2>
+  <p><b>目的</b>　ゲーム終了時にいちばん多くのATPを持っている人の勝ち。最初は10ATP。</p>
+  <p><b>進み方</b>　サイコロの数だけ進みます。分かれ道では進む方向を選びます（同じターンに来た道は戻れません）。🚩の目的地を通ると、そこで止まって一番乗りボーナス ATP+10。</p>
+  <p><b>駅</b>　止まった駅で効果が起こります。解糖系の最初はATPを投資（−）、あとで回収（＋）。TCA回路やβ酸化ではNADHとFADH₂を集めます。</p>
+  <p><b>電子伝達系</b>　複合体Iで持っているNADHをATPに（1個＝2.5）、CoQでFADH₂をATPに（1個＝1.5）換算できます。ATP合成酵素は+3。※古い教科書は3と2。</p>
+  <p><b>クイズ</b>　？の駅では問題が出ます。正解でATP+3（ボーナス問題は+5）。★は国試で出やすい要点。</p>
+  <p><b>NADPH</b>　PPPで手に入ります。「活性酸素」のできごとを防げます。</p>
+  ${legendHtml()}`,[{t:'とじる',cls:'primary'}]);
+}
+async function showSetup(){
+  const html=`<span class="tag">生化学マップ</span><h2>代謝路線すごろく</h2>
+  <p>グルコースの旅を路線図にしました。ATPをかせぎながら、各駅でクイズに答えよう。</p>
+  <div class="setrow"><label for="sHum">人間のプレイヤー</label><select id="sHum"><option>1</option><option>2</option><option>3</option><option>4</option></select></div>
+  <div class="setrow"><label for="sCpu">CPU（コンピュータ）</label><select id="sCpu"><option>0</option><option selected>1</option><option>2</option><option>3</option></select></div>
+  <div class="setrow"><label for="sRnd">長さ</label><select id="sRnd"><option value="12">ミニ（12日）</option><option value="20" selected>ふつう（20日）</option><option value="30">ロング（30日）</option></select></div>`;
+  const p=showCard(html,[{t:'スタート',cls:'primary'},{t:'ルールを見る',cls:'ghost'}]);
+  const hum=$('#sHum'),cpu=$('#sCpu');
+  const sync=()=>{const h=+hum.value;[...cpu.options].forEach(o=>o.disabled=(h+ +o.value>4));if(h+ +cpu.value>4)cpu.value=String(4-h);};
+  hum.onchange=sync;sync();
+  const i=await p;
+  if(i===1){const keep=[hum.value,cpu.value,$('#sRnd').value];await showRules();return showSetupWith(keep);}
+  const h=+hum.value,c=+cpu.value,r=+$('#sRnd').value;
+  startGame(h,c,r);
+}
+async function showSetupWith(keep){
+  await showSetup();
+}
+function startGame(h,c,r){
+  newGame(h,c,r);drawBoard();renderTokens();markDest();updateHUD();focusOn('BLOOD',10);
+  setTimeout(()=>gameLoop(),250);
+}
+
+/* ======================= UI イベント ======================= */
+$('#zoomBtn').onclick=()=>{zoomed=!zoomed;$('#zoomBtn').textContent=zoomed?'全体を見る':'ズームに戻す';if(G)focusOn(curPlayer().pos);};
+$('#ruleBtn').onclick=()=>{if(!$('#overlay').hidden)return;showRules();};
+new ResizeObserver(()=>{if(G&&!$('#overlay').hidden===false)focusOn(curPlayer().pos,10);}).observe($('#stage'));
+
+/* 起動：盤面を見せたままセットアップを開く */
+(function boot(){
+  G={players:[{i:0,name:'',emoji:'🍎',color:COLORS[0],pos:'BLOOD',atp:0,nadh:0,fadh:0,nadph:0,skip:0}],turn:0,rounds:1,dest:'PYR',seen:new Set(),missed:[]};
+  drawBoard();
+  svg.setAttribute('viewBox','0 0 1200 800');
+  $('#players').innerHTML='';$('#day').textContent='';$('#dest').textContent='';
+  G=null;showSetup();
+})();
+</script>
+</body>
+</html>

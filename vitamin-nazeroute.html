@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ビタミンのなぜ路線</title>
+<meta name="claude:search" content="化学の基礎（構造式の読み方・官能基・水と油・酸化還元）を4つのレッスンで学び、そのあとビタミン13種類を地下鉄の路線図風すごろくで巡る学習ゲーム。ビタミンAがなぜ粘膜に必要かを構造から理解する。クイズと復習リストつき。1〜4人とCPU対戦に対応。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* 方針: 前作と同じ地下鉄路線図の世界。第1部はノート、第2部は路線図。差し色はオレンジ、ビタミンは水溶性=青・脂溶性=橙で色分け。 */
+:root{
+  --paper:#f3f5f7; --ink:#16202a; --muted:#566370; --panel:#ffffff; --rule:#d3dae1;
+  --cyto:#e8edf1; --plain:#ffffff; --accent:#ef7d00; --accent-ink:#1b1200; --ok:#1f9d55; --ng:#d92d20;
+  --water:#1d6fe8; --fat:#e0851a; --band-w:#e3edfb; --band-f:#fbeedd;
+  --f-disp:'Dela Gothic One','Zen Kaku Gothic New',sans-serif;
+  --f-body:'Zen Kaku Gothic New','Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#0f151b; --ink:#e7edf2; --muted:#9aa8b5; --panel:#18222b; --rule:#2c3946;
+    --cyto:#16202a; --plain:#243240; --accent:#ff9a2e; --water:#5b9bff; --fat:#ffa94d;
+    --band-w:#16263b; --band-f:#33261a; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0f151b; --ink:#e7edf2; --muted:#9aa8b5; --panel:#18222b; --rule:#2c3946;
+  --cyto:#16202a; --plain:#243240; --accent:#ff9a2e; --water:#5b9bff; --fat:#ffa94d;
+  --band-w:#16263b; --band-f:#33261a; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.6;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,.node:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<style>
+#app{height:100%;display:flex;flex-direction:column;position:relative;overflow:hidden}
+#top{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--rule)}
+.brand{font-family:var(--f-disp);font-size:17px;letter-spacing:.02em;white-space:nowrap;cursor:pointer;background:none;border:0;padding:0}
+.brand i{font-style:normal;color:var(--accent)}
+#crumb{flex:1;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbtn{background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:4px 10px;font-size:13px;font-weight:700;white-space:nowrap}
+.view{flex:1;min-height:0;display:flex;flex-direction:column}
+.view[hidden]{display:none}
+.scroll{flex:1;min-height:0;overflow-y:auto;padding:18px 16px 40px}
+.wrap{max-width:720px;margin:0 auto}
+/* home */
+.hero h1{font-family:var(--f-disp);font-weight:400;font-size:clamp(28px,7vw,44px);line-height:1.15;margin:6px 0 10px;text-wrap:balance}
+.hero h1 em{font-style:normal;color:var(--accent)}
+.hero p{margin:0 0 18px;color:var(--muted);max-width:34em}
+.sect{font-size:13px;font-weight:900;letter-spacing:.08em;color:var(--muted);margin:22px 0 8px}
+.cards{display:grid;gap:10px}
+.lcard{display:flex;gap:14px;align-items:center;text-align:left;width:100%;background:var(--panel);border:2px solid var(--rule);border-radius:16px;padding:12px 14px}
+.lcard:hover{border-color:var(--accent)}
+.lcard .no{font-family:var(--f-disp);font-size:26px;width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:12px;background:var(--ink);color:var(--paper)}
+.lcard .tt{font-weight:900;font-size:16px}
+.lcard .ds{font-size:13px;color:var(--muted)}
+.lcard .st{margin-left:auto;font-size:13px;font-weight:900;white-space:nowrap;color:var(--accent)}
+.lcard.big{border-color:var(--ink)}
+.lcard.big .no{background:var(--accent);color:var(--accent-ink)}
+.note{font-size:13px;color:var(--muted);margin-top:14px}
+/* lesson */
+#lbar{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--rule)}
+#lprog{flex:1;height:8px;border-radius:99px;background:var(--rule);overflow:hidden}
+#lprog i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s}
+#lstars{font-size:13px;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lt{font-family:var(--f-disp);font-weight:400;font-size:24px;margin:2px 0 6px;text-wrap:balance}
+.kick{display:inline-block;font-size:12px;font-weight:900;border-radius:99px;padding:1px 10px;background:var(--ink);color:var(--paper)}
+.kick.w{background:var(--water);color:#fff}.kick.f{background:var(--fat);color:#1b1200}
+.box{background:var(--panel);border:1px solid var(--rule);border-radius:14px;padding:12px 14px;margin:10px 0}
+.box h3{margin:0 0 4px;font-size:14px}
+.rule{display:flex;gap:10px;align-items:flex-start;margin:8px 0}
+.rule b.n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:13px}
+.gt{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:baseline}
+.gt .g{font-weight:900;white-space:nowrap}
+.fig{background:var(--panel);border:1px solid var(--rule);border-radius:14px;padding:10px;margin:10px 0;text-align:center}
+.fig .cap{font-size:13px;color:var(--muted);margin-top:4px}
+.fig svg.mol{display:block;margin:0 auto;height:auto}
+.fm{font-family:var(--f-disp);font-size:20px;margin:4px 0}
+.mol .b{stroke:var(--ink);stroke-width:2.6;stroke-linecap:round;fill:none}
+.mol .al{font-size:17px;font-weight:900;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round;fill:var(--ink)}
+.mol .al.el-O{fill:#d92d20}.mol .al.el-N{fill:#2563eb}
+.mol .hl{fill:rgba(29,111,232,.18);stroke:#1d6fe8;stroke-width:2;stroke-dasharray:5 4}
+.mol .tgt{fill:rgba(0,0,0,0);stroke:none;cursor:pointer}
+.mol .tgt.found{fill:rgba(31,157,85,.2);stroke:#1f9d55;stroke-width:3}
+.mol .tgt:hover{fill:rgba(239,125,0,.12)}
+.rx{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 6px}
+.rx .fr{text-align:center;flex:1 1 130px;max-width:230px}
+.rx .fr .nm{font-size:13px;font-weight:700}
+.rx .ar{font-size:12px;font-weight:700;text-align:center;color:var(--accent);line-height:1.3;flex:0 0 auto;min-width:74px}
+.rx .ar b{display:block;font-size:20px;line-height:1}
+.btns{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.btn{background:var(--ink);color:var(--paper);border:0;border-radius:10px;padding:10px 20px;font-weight:700}
+.btn.primary{background:var(--accent);color:var(--accent-ink)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--rule)}
+.btn:disabled{opacity:.4;cursor:default}
+.q{font-size:16px;font-weight:700;margin:6px 0 10px;text-wrap:pretty}
+.opts{display:grid;gap:8px}
+.opts.two{grid-template-columns:1fr 1fr}
+.opt{text-align:left;background:var(--panel);border:2px solid var(--rule);border-radius:12px;padding:10px 12px;font-weight:500}
+.opt:hover:not(:disabled){border-color:var(--accent)}
+.opt.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 16%,var(--panel))}
+.opt.ng{border-color:var(--ng);background:color-mix(in srgb,var(--ng) 14%,var(--panel))}
+.verdict{font-weight:900;margin-top:10px}.verdict.ok{color:var(--ok)}.verdict.ng{color:var(--ng)}
+.expl{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:10px 12px;margin-top:8px;font-size:14px}
+.hint{font-size:13px;font-weight:700;color:var(--accent);min-height:1.5em;margin-top:6px}
+/* overlay */
+#overlay{position:absolute;inset:0;background:rgba(10,16,22,.55);display:grid;place-items:center;padding:14px;z-index:5;overflow:auto}
+#overlay[hidden]{display:none}
+#card{background:var(--panel);color:var(--ink);border-radius:18px;padding:18px 20px;width:min(560px,100%);max-height:100%;overflow:auto;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+#card h2{font-family:var(--f-disp);font-weight:400;font-size:21px;margin:0 0 4px;text-wrap:balance}
+#card p{margin:6px 0}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 10px;background:var(--ink);color:var(--paper);margin:0 4px 6px 0}
+.tag.w{background:var(--water);color:#fff}.tag.f{background:var(--fat);color:#1b1200}
+.sub{color:var(--muted);font-size:13px;margin:0 0 6px}
+.eff{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.eff b{border-radius:8px;padding:2px 10px;font-size:13px;color:#fff;background:#1d6fe8}
+.eff b.neg{background:#d92d20}.eff b.ev{background:#8e44ad}
+.info{display:grid;grid-template-columns:7.6em 1fr;gap:4px 8px;font-size:14px;margin:8px 0}
+.info dt{font-weight:900;color:var(--muted);font-size:12px;padding-top:2px}.info dd{margin:0}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:13px}
+.legend span{display:flex;align-items:center;gap:6px}
+.sw{width:14px;height:14px;border-radius:50%;flex:none;border:2px solid var(--ink)}
+.ln{width:22px;height:7px;border-radius:4px;flex:none}
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0}
+select{font:inherit;background:var(--paper);color:var(--ink);border:1px solid var(--rule);border-radius:8px;padding:6px 10px}
+table.rank{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+table.rank td{padding:6px 4px;border-bottom:1px solid var(--rule)}
+table.rank td:last-child{text-align:right;font-family:var(--f-disp);font-size:18px}
+details{background:var(--paper);border-radius:10px;padding:6px 10px;margin:6px 0}
+summary{cursor:pointer;font-weight:700;font-size:14px}
+textarea{width:100%;height:120px;font:inherit;font-size:12px;background:var(--paper);color:var(--ink);border:1px solid var(--rule);border-radius:8px}
+/* game */
+#gtop{display:flex;align-items:center;gap:10px;padding:6px 14px;background:var(--panel);border-bottom:1px solid var(--rule);flex-wrap:wrap}
+#day{font-size:13px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+#dest{flex:1;min-width:170px;font-size:14px;font-weight:700;display:flex;align-items:center;gap:6px}
+#dest .chip{background:var(--ink);color:var(--paper);border-radius:999px;padding:1px 10px;font-size:12px;white-space:nowrap}
+.tools{display:flex;gap:6px}
+#stage{flex:1;min-height:0;position:relative;background:var(--paper)}
+#board{width:100%;height:100%;display:block;touch-action:manipulation}
+#toast{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);max-width:92%;background:var(--ink);color:var(--paper);padding:6px 14px;border-radius:999px;font-size:13px;font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center}
+#toast.on{opacity:.94}
+#dock{background:var(--panel);border-top:1px solid var(--rule);padding:8px 12px calc(8px + env(safe-area-inset-bottom));display:flex;gap:12px;align-items:stretch}
+#players{flex:1;display:flex;gap:8px;overflow-x:auto;min-width:0}
+.pcard{flex:1 0 118px;border:2px solid var(--rule);border-radius:12px;padding:5px 9px;background:var(--paper);min-width:0}
+.pcard.cur{border-color:var(--pc);box-shadow:0 0 0 2px var(--pc) inset}
+.pcard .nm{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcard .atp{font-family:var(--f-disp);font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums}
+.pcard .atp small{font-family:var(--f-body);font-size:11px;font-weight:700;color:var(--muted);margin-left:3px}
+.pcard .cd{font-size:12px;font-weight:700;color:var(--muted)}
+.pcard .cd b{color:var(--ink);font-variant-numeric:tabular-nums}
+.rollbox{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:132px}
+#die{font-family:var(--f-disp);font-size:30px;line-height:1;width:52px;height:52px;border-radius:12px;border:3px solid var(--ink);display:grid;place-items:center;background:var(--panel)}
+#die.roll{animation:wob .12s infinite}
+@keyframes wob{50%{transform:rotate(9deg) scale(1.06)}}
+#rollBtn{background:var(--accent);color:var(--accent-ink);border:0;border-radius:10px;padding:7px 12px;font-weight:900;font-size:14px;width:100%}
+#rollBtn:disabled{opacity:.4;cursor:default}
+@media (max-width:560px){
+  #top{padding:6px 10px;gap:6px}.brand{font-size:15px}
+  #gtop{padding:6px 10px}#dest{order:5;flex-basis:100%}
+  #dock{gap:8px;padding-left:8px;padding-right:8px}.rollbox{min-width:104px}#die{width:44px;height:44px;font-size:24px}
+  #card{padding:14px 14px}.opts.two{grid-template-columns:1fr}
+}
+/* board */
+.zone-body{fill:var(--cyto)}.zone-w{fill:var(--band-w)}.zone-f{fill:var(--band-f)}
+.zlabel{font-size:16px;font-weight:900;letter-spacing:.06em}
+.edge{fill:none;stroke-width:10;stroke-linecap:round;opacity:.92}
+.node .c{stroke:var(--ink);stroke-width:4;fill:var(--plain)}
+.node.k-start .c{fill:#f2c200}.node.k-w .c{fill:var(--water)}.node.k-f .c{fill:var(--fat)}
+.node.k-event .c{fill:#8e44ad}.node.k-organ .c{fill:#e9ecef}
+.node .in{font-size:13px;font-weight:900;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.node.k-f .in,.node.k-start .in,.node.k-organ .in{fill:#1b1200}
+.node .qb{fill:#ffd23f;stroke:var(--ink);stroke-width:2.5}
+.node .got{fill:#1f9d55;stroke:var(--ink);stroke-width:2.5;display:none}
+.node.have .got{display:block}
+.node .qt{font-size:12px;font-weight:900;fill:#1b1200;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.lbl{font-size:14px;font-weight:700;fill:var(--ink);paint-order:stroke;stroke:var(--paper);stroke-width:5px;stroke-linejoin:round;pointer-events:none}
+.destring{display:none;fill:none;stroke:#e0245e;stroke-width:5;stroke-dasharray:7 6;transform-box:fill-box;transform-origin:center;animation:spin 6s linear infinite}
+.node.dest .destring{display:block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.node.choice{cursor:pointer}
+.node.choice .c{stroke:#e0245e;stroke-width:6;animation:pulse .7s ease-in-out infinite alternate}
+@keyframes pulse{to{stroke-width:2}}
+.tok{transition:transform .32s cubic-bezier(.4,.1,.3,1);pointer-events:none}
+.tok circle{stroke:var(--ink);stroke-width:3}
+.tok text{font-size:15px;text-anchor:middle;dominant-baseline:central}
+.tok.cur circle{stroke-width:5}
+.fx{font-size:20px;font-weight:900;paint-order:stroke;stroke:var(--paper);stroke-width:5px;stroke-linejoin:round;text-anchor:middle;animation:rise 1.4s ease-out forwards;pointer-events:none}
+@keyframes rise{from{transform:translateY(0);opacity:1}to{transform:translateY(-46px);opacity:0}}
+</style>
+
+<div id="app">
+  <header id="top">
+    <button class="brand" id="brand" type="button" aria-label="ホームへ">ビタミンの<i>なぜ</i>路線</button>
+    <div id="crumb"></div>
+    <button class="tbtn" id="homeBtn" type="button" hidden>ホーム</button>
+  </header>
+
+  <section id="home" class="view">
+    <div class="scroll"><div class="wrap">
+      <div class="hero">
+        <h1>「なんで？」を、<em>構造</em>からひもとく。</h1>
+        <p>ビタミンAはなぜ粘膜にいいのか。答えは、分子の形にあります。化学のことばを4つ覚えてから、ビタミン13種類の路線をめぐります。</p>
+      </div>
+      <div class="sect">第1部　化学のことば（1レッスン5〜10分）</div>
+      <div class="cards" id="lcards"></div>
+      <div class="sect">第2部　ビタミン路線すごろく</div>
+      <div class="cards"><button class="lcard big" id="goGame" type="button"><span class="no">2</span><span><span class="tt">ビタミン路線すごろく</span><br><span class="ds">13種類のビタミンカードを集めよう。1〜4人とCPUで遊べます。</span></span></button></div>
+      <p class="note">第1部を先に進めると、第2部の「構造のひとこと」がすっと読めるようになります。どこからでも始められます。</p>
+    </div></div>
+  </section>
+
+  <section id="lesson" class="view" hidden>
+    <div id="lbar"><div id="lprog"><i></i></div><div id="lstars"></div></div>
+    <div class="scroll" id="lscroll"><div class="wrap" id="lbody"></div></div>
+  </section>
+
+  <section id="game" class="view" hidden>
+    <div id="gtop">
+      <div id="day"></div><div id="dest"></div>
+      <div class="tools"><button class="tbtn" id="zoomBtn" type="button">全体を見る</button><button class="tbtn" id="ruleBtn" type="button">ルール</button></div>
+    </div>
+    <main id="stage">
+      <svg id="board" viewBox="0 0 1200 800" role="img" aria-label="ビタミンの吸収ルートを路線図にしたすごろく盤"></svg>
+      <div id="toast" role="status" aria-live="polite"></div>
+    </main>
+    <footer id="dock">
+      <div id="players"></div>
+      <div class="rollbox"><div id="die" aria-live="polite">🎲</div><button id="rollBtn" type="button" disabled>サイコロを振る</button></div>
+    </footer>
+  </section>
+
+  <div id="overlay" hidden><div id="card" role="dialog" aria-modal="true"></div></div>
+</div>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+const SUBS='₀₁₂₃₄₅₆₇₈₉';const sub=n=>String(n).split('').map(d=>SUBS[+d]).join('');
+
+/* =====================================================
+   分子ライブラリ（結合の長さ=1 の座標。yは下向き）
+   水素は「炭素4本・窒素3本・酸素2本」の腕から自動計算
+   ===================================================== */
+const MOLS={};
+function def(key,name,atoms,bonds){MOLS[key]={key,name,atoms,bonds};}
+const S3=.866;
+def('ethanol','エタノール',[['C',0,.5],['C',S3,0],['O',2*S3,.5]],[[0,1,1],[1,2,1]]);
+def('acetaldehyde','アセトアルデヒド',[['C',0,.5],['C',S3,0],['O',S3,-1]],[[0,1,1],[1,2,2]]);
+def('acetic','酢酸',[['C',0,.5],['C',S3,0],['O',S3,-1],['O',2*S3,.5]],[[0,1,1],[1,2,2],[1,3,1]]);
+def('lactic','乳酸',[['C',0,.5],['C',S3,0],['C',2*S3,.5],['O',S3,-1],['O',2*S3,1.5],['O',3*S3,0]],[[0,1,1],[1,2,1],[1,3,1],[2,4,2],[2,5,1]]);
+def('pyruvic','ピルビン酸',[['C',0,.5],['C',S3,0],['C',2*S3,.5],['O',S3,-1],['O',2*S3,1.5],['O',3*S3,0]],[[0,1,1],[1,2,1],[1,3,2],[2,4,2],[2,5,1]]);
+def('alanine','アラニン',[['C',0,.5],['C',S3,0],['C',2*S3,.5],['N',S3,-1],['O',2*S3,1.5],['O',3*S3,0]],[[0,1,1],[1,2,1],[1,3,1],[2,4,2],[2,5,1]]);
+def('glycerol','グリセロール',[['O',-S3,0],['C',0,.5],['C',S3,0],['C',2*S3,.5],['O',3*S3,0],['O',S3,-1]],[[0,1,1],[1,2,1],[2,3,1],[3,4,1],[2,5,1]]);
+def('glucose','グルコース（環状）',[['O',0,-1],['C',S3,-.5],['C',S3,.5],['C',0,1],['C',-S3,.5],['C',-S3,-.5],['O',2*S3,-1],['O',2*S3,1],['O',0,2],['O',-2*S3,1],['C',-2*S3,-1],['O',-3*S3,-.5]],
+  [[0,1,1],[1,2,1],[2,3,1],[3,4,1],[4,5,1],[5,0,1],[1,6,1],[2,7,1],[3,8,1],[4,9,1],[5,10,1],[10,11,1]]);
+def('ascorbic','ビタミンC（アスコルビン酸）',[['O',0,-.851],['C',.809,-.263],['C',.5,.688],['C',-.5,.688],['C',-.809,-.263],['O',1.618,-.526],['O',1.088,1.497],['O',-1.088,1.497],['C',-1.76,-.572],['O',-1.76,-1.572],['C',-2.626,-.072],['O',-3.492,-.572]],
+  [[0,1,1],[1,2,1],[2,3,2],[3,4,1],[4,0,1],[1,5,2],[2,6,1],[3,7,1],[4,8,1],[8,9,1],[8,10,1],[10,11,1]]);
+(function(){
+  const at=[],bo=[];
+  for(let i=0;i<16;i++){at.push(['C',i*S3,(i%2)*.5]);if(i)bo.push([i-1,i,1]);}
+  at.push(['O',15*S3,1.5]);bo.push([15,16,2]);at.push(['O',16*S3,0]);bo.push([15,17,1]);
+  def('palmitic','パルミチン酸（C16の脂肪酸）',at,bo);
+})();
+function retinoid(key,name,end){
+  const at=[['C',0,-1],['C',S3,-.5],['C',S3,.5],['C',0,1],['C',-S3,.5],['C',-S3,-.5],['C',0,-2],['C',2*S3,1],['C',S3,1.5]];
+  const bo=[[0,1,2],[1,2,1],[2,3,1],[3,4,1],[4,5,1],[5,0,1],[0,6,1],[2,7,1],[2,8,1]];
+  for(let k=0;k<9;k++){at.push(['C',(k+2)*S3,k%2===0?-1:-.5]);}
+  bo.push([1,9,1],[9,10,2],[10,11,1],[11,12,2],[12,13,1],[13,14,2],[14,15,1],[15,16,2],[16,17,1]);
+  at.push(['C',4*S3,-2]);bo.push([11,18,1]);
+  at.push(['C',8*S3,-2]);bo.push([15,19,1]);
+  if(end==='ol'){at.push(['O',11*S3,-.5]);bo.push([17,20,1]);}
+  if(end==='al'){at.push(['O',10*S3,-2]);bo.push([17,20,2]);}
+  if(end==='acid'){at.push(['O',10*S3,-2]);bo.push([17,20,2]);at.push(['O',11*S3,-.5]);bo.push([17,21,1]);}
+  def(key,name,at,bo);
+}
+retinoid('retinol','レチノール（ビタミンA）','ol');
+retinoid('retinal','レチナール','al');
+retinoid('retinoic','レチノイン酸','acid');
+
+function molInfo(m){
+  const deg=m.atoms.map(()=>0);m.bonds.forEach(([a,b,o])=>{deg[a]+=o;deg[b]+=o;});
+  const val={C:4,N:3,O:2};
+  return m.atoms.map((a,i)=>({el:a[0],x:a[1],y:a[2],h:Math.max(0,(val[a[0]]||0)-deg[i])}));
+}
+function formula(key){
+  const at=molInfo(MOLS[key]);const c={C:0,H:0,N:0,O:0};
+  at.forEach(a=>{c[a.el]++;c.H+=a.h;});
+  return ['C','H','N','O'].filter(e=>c[e]).map(e=>e+(c[e]>1?sub(c[e]):'')).join('');
+}
+function atomLabel(a){return a.el+(a.h?(a.h===1?'H':'H'+sub(a.h)):'');}
+function molSvg(key,o={}){
+  const m=MOLS[key],at=molInfo(m),L=o.L||40,full=o.mode==='full',pad=.95;
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  at.forEach(a=>{x0=Math.min(x0,a.x);x1=Math.max(x1,a.x);y0=Math.min(y0,a.y);y1=Math.max(y1,a.y);});
+  const W=(x1-x0+2*pad)*L,H=(y1-y0+2*pad)*L;
+  const X=v=>(v-x0+pad)*L,Y=v=>(v-y0+pad)*L;
+  const show=a=>a.el!=='C'||full;
+  const maxw=Math.min(W*(o.zoom||1.15),o.maxw||560);
+  let s=`<svg class="mol" viewBox="0 0 ${W.toFixed(1)} ${H.toFixed(1)}" style="width:100%;max-width:${maxw.toFixed(0)}px" role="img" aria-label="${m.name}の構造式">`;
+  const ln=(a,b,c,d)=>`<line class="b" x1="${a.toFixed(1)}" y1="${b.toFixed(1)}" x2="${c.toFixed(1)}" y2="${d.toFixed(1)}"/>`;
+  m.bonds.forEach(([i,j,ord])=>{
+    const a=at[i],b=at[j];let ax=X(a.x),ay=Y(a.y),bx=X(b.x),by=Y(b.y);
+    const dx=bx-ax,dy=by-ay,len=Math.hypot(dx,dy),ux=dx/len,uy=dy/len,g=.3*L;
+    if(show(a)){ax+=ux*g;ay+=uy*g;}if(show(b)){bx-=ux*g;by-=uy*g;}
+    const nx=-uy,ny=ux;
+    if(ord===2){const f=.075*L;s+=ln(ax+nx*f,ay+ny*f,bx+nx*f,by+ny*f)+ln(ax-nx*f,ay-ny*f,bx-nx*f,by-ny*f);}
+    else s+=ln(ax,ay,bx,by);
+  });
+  const ctr=ids=>{let cx=0,cy=0;ids.forEach(i=>{cx+=X(at[i].x);cy+=Y(at[i].y);});cx/=ids.length;cy/=ids.length;
+    let r=.55*L;ids.forEach(i=>{r=Math.max(r,Math.hypot(X(at[i].x)-cx,Y(at[i].y)-cy)+.5*L);});return{cx,cy,r};};
+  (o.hl||[]).forEach(ids=>{const c=ctr(ids);s+=`<circle class="hl" cx="${c.cx.toFixed(1)}" cy="${c.cy.toFixed(1)}" r="${c.r.toFixed(1)}"/>`;});
+  at.forEach(a=>{if(show(a))s+=`<text class="al el-${a.el}" x="${X(a.x).toFixed(1)}" y="${Y(a.y).toFixed(1)}">${atomLabel(a)}</text>`;});
+  (o.targets||[]).forEach(t=>{const c=ctr(t.atoms);s+=`<circle class="tgt${o.found&&o.found.includes(t.id)?' found':''}" data-id="${t.id}" cx="${c.cx.toFixed(1)}" cy="${c.cy.toFixed(1)}" r="${c.r.toFixed(1)}"/>`;});
+  return s+'</svg>';
+}
+const polarAtoms=key=>MOLS[key].atoms.map((a,i)=>a[0]!=='C'?i:-1).filter(i=>i>=0).map(i=>[i]);
+
+/* =====================================================
+   第1部：レッスン
+   ===================================================== */
+const LESSONS=[
+{id:'L1',no:1,title:'構造式のよみ方',desc:'線の端と折れ曲がりは炭素。かくれた水素を見つけよう',steps:[
+ {t:'teach',h:'分子の絵は「省略」だらけ',html:`
+  <p>ビタミンなどの構造式は、ぜんぶ書くと線だらけになるので、ルールで省略して描きます。覚えるのは4つだけ。</p>
+  <div class="rule"><b class="n">1</b><div><b>線の端と折れ曲がり</b>には、<b>炭素（C）</b>がいます。Cとは書きません。</div></div>
+  <div class="rule"><b class="n">2</b><div>炭素は<b>手が4本</b>。線（結合）が足りない分は、<b>水素（H）</b>が省略されています。</div></div>
+  <div class="rule"><b class="n">3</b><div><b>二重線（＝）</b>は手を2本ぶん使います。</div></div>
+  <div class="rule"><b class="n">4</b><div>炭素以外（<b>O</b>酸素・<b>N</b>窒素など）は文字で書きます。</div></div>
+  <div class="box"><h3>保育園でたとえると</h3>炭素先生は手が4本。ほかの先生や子どもとつなぐ手が足りないときは、水素ちゃんが残りの手をつないでいます。絵には描かないだけです。</div>`},
+ {t:'molview',mol:'ethanol',cap:'エタノール。端の炭素は手が1本→水素3個、まん中の炭素は手が2本→水素2個。'},
+ {t:'mc',mol:'ethanol',q:'この分子の炭素（C）は何個？',c:['2個','1個','3個','4個'],e:'線の端と折れ曲がりが炭素です。左端と折れ曲がりの2つ。右の「OH」は酸素なので、文字で書いてあります。',reveal:true},
+ {t:'mc',mol:'acetic',q:'酢酸の炭素は何個？',c:['2個','3個','4個','1個'],e:'左端の炭素と、二重線と OH がつながる炭素の2つです。二重線の先の O は酸素。',reveal:true},
+ {t:'mc',mol:'acetic',mode:'full',q:'二重線（C＝O）と OH がついている炭素にかくれている水素は何個？',c:['0個','1個','2個','3個'],e:'この炭素の手は、左の炭素1本＋二重線2本＋OH1本で、ちょうど4本。水素の入る場所はありません。「手が4本」で数えます。'},
+ {t:'molview',mol:'glycerol',cap:'グリセロール（脂肪の材料）。分子式は C₃H₈O₃。炭素3個、水素8個、酸素3個。'},
+ {t:'mc',mol:'glycerol',q:'グリセロールの水素は全部で何個？（OHの水素も数えます）',c:['8個','5個','3個','6個'],e:'炭素のH：上から2＋1＋2＝5個、OHのH：3個、合計8個。分子式 C₃H₈O₃ のHの数と一致します。',reveal:true},
+ {t:'molview',mol:'retinol',cap:'ビタミンA（レチノール）。炭素20個と、OHがたった1つ。ほとんどが炭素と水素です。'},
+ {t:'mc',mol:'retinol',q:'分子式 C₂₀H₃₀O の「C₂₀」は何を表している？',c:['炭素が20個','水素が20個','酸素が20個','元素が20種類'],e:'元素記号のあとの小さい数字は、その原子の数です。C₂₀は炭素20個、H₃₀は水素30個、Oは酸素1個（1は省略）。'}
+]},
+{id:'L2',no:2,title:'官能基（分子の性格）',desc:'−OH、−COOH、−NH₂。分子の性格をきめる「部品」を探そう',steps:[
+ {t:'teach',h:'分子の性格は「官能基」できまる',html:`
+  <p>分子の中で、性格や反応をきめる原子のまとまりを<b>官能基</b>といいます。まず6つ。</p>
+  <div class="box"><div class="gt">
+   <span class="g">−OH</span><span><b>ヒドロキシ基</b>。水が大好き（親水性）。</span>
+   <span class="g">−COOH</span><span><b>カルボキシ基</b>。酸性。H⁺を放して −COO⁻ になる。</span>
+   <span class="g">−NH₂</span><span><b>アミノ基</b>。塩基性。H⁺を受け取って −NH₃⁺ になる。</span>
+   <span class="g">C＝O</span><span><b>カルボニル基</b>。末端ならアルデヒド（−CHO）、まん中ならケトン。</span>
+   <span class="g">−OPO₃²⁻</span><span><b>リン酸基</b>。マイナス電荷が2つ。ATPのエネルギーの源。</span>
+   <span class="g">−CH₃</span><span><b>メチル基</b>。炭素と水素だけ。油っぽい（疎水性）。</span>
+  </div></div>
+  <p>アミノ酸は、<b>アミノ基とカルボキシ基の両方</b>をもつ分子の名前です。</p>`},
+ {t:'hunt',mol:'lactic',ask:'乳酸：ヒドロキシ基（−OH）をタップ',targets:[{id:'oh',atoms:[3]},{id:'cooh',atoms:[2,4,5]}],need:['oh'],e:'上に出ている「OH」がヒドロキシ基。右側の C＝O と OH のセットはカルボキシ基です。'},
+ {t:'hunt',mol:'lactic',ask:'乳酸：カルボキシ基（−COOH）をタップ',targets:[{id:'oh',atoms:[3]},{id:'cooh',atoms:[2,4,5]}],need:['cooh'],e:'C＝Oと−OHが同じ炭素についたものがカルボキシ基。だから乳酸は「酸」（lactic acid）。乳酸がたまると体が酸性にかたむきます。'},
+ {t:'hunt',mol:'alanine',ask:'アラニン：アミノ基（−NH₂）をタップ',targets:[{id:'nh2',atoms:[3]},{id:'cooh',atoms:[2,4,5]}],need:['nh2'],e:'Nがあるのがアミノ基。乳酸のOHをNH₂に替えたのがアラニンです（形がよく似ています）。'},
+ {t:'hunt',mol:'pyruvic',ask:'ピルビン酸：まん中のケトン（C＝O）をタップ',targets:[{id:'keto',atoms:[1,3]},{id:'cooh',atoms:[2,4,5]}],need:['keto'],e:'炭素にはさまれたC＝Oがケトン。右端のC＝OはOHとセットなので、カルボキシ基の一部です。'},
+ {t:'hunt',mol:'glycerol',ask:'グリセロール：ヒドロキシ基（−OH）を3つぜんぶタップ',targets:[{id:'a',atoms:[0]},{id:'b',atoms:[5]},{id:'c',atoms:[4]}],need:['a','b','c'],e:'OHが3つ。OHが多い分子は水となじみやすく、グリセロールは水に自由に混ざります。'},
+ {t:'mc',q:'アミノ酸に共通してある2つの官能基はどれ？',c:['アミノ基とカルボキシ基','ヒドロキシ基とメチル基','リン酸基とケトン','アミノ基とリン酸基'],e:'アミノ基（−NH₂）とカルボキシ基（−COOH）。アラニンの構造にも両方ありました。'},
+ {t:'mc',q:'カルボキシ基（−COOH）が酸性なのはなぜ？',c:['H⁺を放して −COO⁻ になりやすいから','H⁺を受け取りやすいから','OH⁻を出すから','炭素が多いから'],e:'酸とは「H⁺を放すもの」。−COOH は H⁺を放して −COO⁻ になります。アミノ基は逆に H⁺を受け取る（塩基）側です。'}
+]},
+{id:'L3',no:3,title:'水にとける？油にとける？',desc:'構造をみて「水溶性」か「脂溶性」かを見分ける',steps:[
+ {t:'teach',h:'似た者どうしは仲よし',html:`
+  <p>水はO側がマイナス、H側がプラスに少し偏っています（極性）。だから<b>電気的に偏った部分（−OH、−COOH、−NH₂、リン酸基）</b>とよく引き合います。</p>
+  <p>いっぽう、炭素と水素ばかりの<b>炭化水素の鎖</b>は偏りがなく、水ではなく油どうしでかたまります。</p>
+  <div class="box"><h3>保育園でたとえると</h3>水グループの子は「手（電気の偏り）」を持っていて、手をつないで輪になります。炭化水素の鎖は手がないので輪に入れず、手のない子どうし（油）で集まります。</div>
+  <p><b>分子の大部分がどちらか</b>で性格がきまります。次の6つの分子を仕分けましょう。</p>`},
+ {t:'sort',mol:'glucose',ans:'w',e:'OHが5つもあり、水と手をつなげる部分だらけ。だから水によくとけます（血糖として血液中を流れます）。'},
+ {t:'sort',mol:'ethanol',ans:'w',e:'炭素が2つしかなく、OHの存在感が大きい。水と自由に混ざります。鎖が短いうちはOHが勝ちます。'},
+ {t:'sort',mol:'ascorbic',ans:'w',e:'OHが4つ＋C＝O。水に溶ける水溶性ビタミンの代表（ビタミンC）です。'},
+ {t:'sort',mol:'alanine',ans:'w',e:'アミノ基とカルボキシ基の両方が電荷を帯びやすく、水によくとけます。'},
+ {t:'sort',mol:'palmitic',ans:'f',e:'−COOHの頭はあっても、炭素16個の長い鎖が大部分。鎖が長いと油の性格が勝ち、水にはほぼとけません（脂肪酸）。'},
+ {t:'sort',mol:'retinol',ans:'f',e:'OHは1つだけで、炭素20個の環と鎖がほとんど。これが脂溶性ビタミン「ビタミンA」です。'},
+ {t:'teach',h:'脂溶性ビタミンは「脂質といっしょ」',html:`
+  <p>脂溶性ビタミン（A・D・E・K）は、炭化水素の部分が大きい分子です。そのため体の中では次のように動きます。</p>
+  <div class="rule"><b class="n">1</b><div>小腸で、<b>胆汁酸</b>の力で脂質といっしょにミセル（小さな油の粒）に入って吸収される。</div></div>
+  <div class="rule"><b class="n">2</b><div>水に溶けないので、血液中はタンパク質などに結合して運ばれる。</div></div>
+  <div class="rule"><b class="n">3</b><div>尿に出にくく、<b>肝臓や脂肪組織にたまりやすい</b>。だから摂りすぎると過剰症が起こりうる。</div></div>
+  <p>水溶性ビタミン（B群・C）は、とりすぎても尿から出ていきやすく、毎日とる必要があります。</p>`},
+ {t:'mc',q:'脂質をほとんど摂らない食事で、吸収が落ちやすいのはどれ？',c:['ビタミンA・D・E・K','ビタミンB群','ビタミンC','どれも変わらない'],e:'脂溶性ビタミンは、脂質と胆汁酸がつくるミセルに入って吸収されます。脂質が少ないとミセルが作られにくくなります。'},
+ {t:'mc',q:'脂溶性ビタミンに「過剰症」があるのはなぜ？',c:['尿に出にくく、肝臓や脂肪組織にたまるから','水にとけすぎるから','吸収されにくいから','すぐ分解されるから'],e:'水に溶けないので尿に出にくく、肝臓などに貯蔵されます。水溶性は余ると尿から排泄されやすい、と対になっています。'}
+]},
+{id:'L4',no:4,title:'酸化と還元',desc:'エタノール→酢酸の変化を見て、ビタミンAのしくみにつなげる',steps:[
+ {t:'teach',h:'酸化＝電子を渡す、還元＝電子をもらう',html:`
+  <p><b>酸化</b>は電子（ざっくり言えば水素）を失うこと、または酸素が増えること。<b>還元</b>はその逆です。</p>
+  <p>酸化と還元は<b>必ずセット</b>で起こります。渡す側がいれば、もらう側がいるから。</p>
+  <div class="box"><h3>保育園でたとえると</h3>おやつ（電子）を配る係とチケットをもらう子がいます。渡した子は「酸化」、もらった子は「還元」。1人では成り立ちません。</div>
+  <p>体の中で電子をもらう運び屋が <b>NAD⁺</b>（ナイアシン由来）です。もらうと <b>NADH</b> になります。</p>
+  <p>構造式のコツ：<b>C−OH → C＝O → COOH</b> の順に、酸素が増えて水素が減り、酸化が進みます。</p>`},
+ {t:'react',cap:'お酒（エタノール）は、肝臓で酸化が2回続いて酢酸になります。そのたびに NAD⁺ が NADH に還元されます。',frames:[{mol:'ethanol',n:'エタノール\nC−OH'},{mol:'acetaldehyde',n:'アセトアルデヒド\nC＝O（アルデヒド）'},{mol:'acetic',n:'酢酸\nCOOH（カルボキシ基）'}],arrows:['酸化','酸化'],ax:'NAD⁺→NADH'},
+ {t:'mc',q:'エタノール → アセトアルデヒド の変化は？',c:['酸化','還元','加水分解','変化なし'],e:'C−OH が C＝O になり、水素が2個外れました。水素を失う＝酸化。外れた水素をNAD⁺が受け取ってNADHになります。'},
+ {t:'mc',q:'NAD⁺ → NADH の変化は？',c:['還元','酸化','リン酸化','加水分解'],e:'電子と水素を受け取ったので還元です。酸化される分子の「相手」として、NAD⁺は還元されています。'},
+ {t:'react',cap:'解糖系の最後。酸素がないとき、ピルビン酸は乳酸になります。',frames:[{mol:'pyruvic',n:'ピルビン酸\nC＝O（ケトン）'},{mol:'lactic',n:'乳酸\nC−OH'}],arrows:['酸化？還元？'],ax:'NADH→NAD⁺'},
+ {t:'mc',q:'ピルビン酸 → 乳酸 の変化は？',c:['還元','酸化','リン酸化','変化なし'],e:'C＝O が C−OH になり、水素が増えました。還元です。ここで NADH が使われて NAD⁺ に戻るため、解糖系が止まらず続けられます。'},
+ {t:'teach',h:'ビタミンAもこの酸化の連続',html:`
+  <p>ビタミンA（レチノール）の末端は C−OH。エタノールと同じです。体の中ではこれが酸化されて、はたらきの違う分子に変わります。</p>`},
+ {t:'react',cap:'レチノールは末端が酸化されるたびに、別の役割をもつ分子になります。',frames:[{mol:'retinol',n:'レチノール\nC−OH（運搬・貯蔵）',zoom:1.5},{mol:'retinal',n:'レチナール\nC＝O（視覚のしくみに）',zoom:1.5},{mol:'retinoic',n:'レチノイン酸\nCOOH（遺伝子のスイッチ）',zoom:1.5}],arrows:['酸化','酸化'],ax:'',stack:true},
+ {t:'mc',q:'レチノール → レチナール の変化は？',c:['酸化','還元','加水分解','リン酸化'],e:'C−OH が C＝O になったので酸化です。エタノール→アセトアルデヒドとまったく同じパターンです。'},
+ {t:'mc',q:'レチノイン酸が「粘膜によい」のはなぜ？ いちばん近いのは？',c:['核の受容体に結合して遺伝子のスイッチを入れ、上皮の細胞が正しく分化するのを助けるから','粘膜をエネルギーとして燃やすから','粘膜にカルシウムを運ぶから','血液を固めるから'],e:'レチノイン酸は脂溶性なので細胞膜を通りぬけ、核内の受容体（RAR・RXR）に結合して遺伝子の発現を調節します。粘液をつくる細胞への分化が進み、足りないと上皮が硬く角化して粘液が出にくくなります。これが「ビタミンAと粘膜」のしくみです。'}
+]}
+];
+const LDONE={};
+
+/* --- レッスン実行 --- */
+let LS=null;
+function showView(v){
+  ['home','lesson','game'].forEach(id=>{$('#'+id).hidden=id!==v;});
+  $('#homeBtn').hidden=v==='home';
+  $('#crumb').textContent=v==='home'?'':(v==='lesson'?'第1部　化学のことば':'第2部　ビタミン路線すごろく');
+}
+function renderHome(){
+  $('#lcards').innerHTML=LESSONS.map((L,i)=>{const d=LDONE[L.id];
+    return`<button class="lcard" type="button" data-i="${i}"><span class="no">${L.no}</span><span><span class="tt">${L.title}</span><br><span class="ds">${L.desc}</span></span><span class="st">${d?'★ '+d.stars+'/'+d.total:''}</span></button>`;}).join('');
+  $('#lcards').querySelectorAll('.lcard').forEach(b=>b.onclick=()=>openLesson(+b.dataset.i));
+}
+function openLesson(i){
+  LS={i,s:0,stars:0,total:0,missed:[]};
+  showView('lesson');renderStep();
+}
+function lprog(){
+  const L=LESSONS[LS.i];$('#lprog i').style.width=(LS.s/L.steps.length*100)+'%';
+  $('#lstars').textContent=`★ ${LS.stars}/${LS.total}`;
+}
+function nextStep(){LS.s++;renderStep();}
+function figHtml(st,mode,extra){
+  return st.mol?`<div class="fig">${molSvg(st.mol,Object.assign({mode:mode||st.mode||'skel'},extra||{}))}<div class="fm">${formula(st.mol)}</div><div class="cap">${MOLS[st.mol].name}</div></div>`:'';
+}
+function record(ok,st,q,ans,e){
+  LS.total++;if(ok)LS.stars++;
+  if(!ok)LS.missed.push({q,a:ans,e});
+  lprog();
+}
+function renderStep(){
+  const L=LESSONS[LS.i];const body=$('#lbody');
+  if(LS.s>=L.steps.length)return lessonEnd();
+  lprog();
+  const st=L.steps[LS.s];const head=`<span class="kick">レッスン${L.no}　${L.title}</span>`;
+  $('#lscroll').scrollTop=0;
+  const nextBtn=(t)=>`<div class="btns"><button class="btn primary" id="nx" type="button">${t||'つぎへ'}</button></div>`;
+  if(st.t==='teach'){
+    body.innerHTML=`${head}<h2 class="lt">${st.h}</h2>${st.html}${nextBtn()}`;
+    $('#nx').onclick=nextStep;
+  }else if(st.t==='molview'){
+    let full=false;
+    const draw=()=>{body.innerHTML=`${head}<h2 class="lt">${MOLS[st.mol].name}をのぞいてみよう</h2>${figHtml(st,full?'full':'skel')}<p>${st.cap}</p><div class="btns"><button class="btn ghost" id="tg" type="button">${full?'省略にもどす':'かくれたC・Hを見る'}</button><button class="btn primary" id="nx" type="button">つぎへ</button></div>`;
+      $('#tg').onclick=()=>{full=!full;draw();};$('#nx').onclick=nextStep;};
+    draw();
+  }else if(st.t==='mc'){
+    const opts=shuffle(st.c.map((t,i)=>({t,ok:i===0})));
+    body.innerHTML=`${head}${figHtml(st,st.mode)}<div class="q">${st.q}</div><div class="opts">${opts.map((o,i)=>`<button class="opt" type="button" data-i="${i}">${o.t}</button>`).join('')}</div><div id="res"></div>`;
+    body.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
+      const k=+b.dataset.i,ok=opts[k].ok;
+      body.querySelectorAll('.opt').forEach((x,i)=>{x.disabled=true;if(opts[i].ok)x.classList.add('ok');else if(i===k)x.classList.add('ng');});
+      record(ok,st,st.q,st.c[0],st.e);
+      if(st.reveal&&st.mol){const f=body.querySelector('.fig');if(f)f.outerHTML=figHtml(st,'full');}
+      $('#res').innerHTML=`<div class="verdict ${ok?'ok':'ng'}">${ok?'正解！':'ざんねん。正解は「'+st.c[0]+'」'}</div><div class="expl">${st.e}</div>${nextBtn()}`;
+      $('#nx').onclick=nextStep;$('#nx').focus({preventScroll:true});
+    });
+  }else if(st.t==='hunt'){
+    const found=[];let miss=0;
+    const draw=()=>{
+      body.innerHTML=`${head}<div class="q">${st.ask}</div><div class="fig">${molSvg(st.mol,{L:46,zoom:1.3,targets:st.targets,found})}<div class="cap">${MOLS[st.mol].name}　見つけたら、その部分をタップ</div></div><div class="hint" id="hint"></div><div id="res"></div>`;
+      body.querySelectorAll('.tgt').forEach(c=>c.onclick=e=>{e.stopPropagation();tap(c.dataset.id);});
+      body.querySelector('svg.mol').onclick=()=>{if(!done){miss++;$('#hint').textContent='そこではありません。もう一度、形をよく見て。';}};
+    };
+    let done=false;
+    const tap=id=>{
+      if(done)return;
+      if(st.need.includes(id)){
+        if(!found.includes(id))found.push(id);
+        if(found.length===st.need.length){
+          done=true;record(miss===0,st,st.ask,'（図の該当部分）',st.e);draw();
+          $('#hint').textContent='';
+          $('#res').innerHTML=`<div class="verdict ok">見つけた！${miss?'（まちがい '+miss+'回）':''}</div><div class="expl">${st.e}</div>${nextBtn()}`;
+          $('#nx').onclick=nextStep;$('#nx').focus({preventScroll:true});
+        }else{draw();$('#hint').textContent=`あと ${st.need.length-found.length} か所`;}
+      }else{miss++;draw();$('#hint').textContent='それは別の官能基です。問題文をもう一度読んでみよう。';}
+    };
+    draw();
+  }else if(st.t==='sort'){
+    const m=MOLS[st.mol];
+    body.innerHTML=`${head}<div class="q">この分子は、水にとけやすい？ 油（脂）にとけやすい？</div>${figHtml(st)}<div class="opts two"><button class="opt" type="button" data-a="w">水にとけやすい（親水性・水溶性）</button><button class="opt" type="button" data-a="f">油にとけやすい（疎水性・脂溶性）</button></div><div id="res"></div>`;
+    body.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
+      const ok=b.dataset.a===st.ans;
+      body.querySelectorAll('.opt').forEach(x=>{x.disabled=true;if(x.dataset.a===st.ans)x.classList.add('ok');else if(x===b)x.classList.add('ng');});
+      const ans=st.ans==='w'?'水にとけやすい':'油にとけやすい';
+      record(ok,st,`${m.name}は水にとけやすい？油にとけやすい？`,ans,st.e);
+      body.querySelector('.fig').outerHTML=`<div class="fig">${molSvg(st.mol,{hl:polarAtoms(st.mol)})}<div class="fm">${formula(st.mol)}</div><div class="cap">青い丸＝O・Nのある部分（水と手をつなげる）</div></div>`;
+      $('#res').innerHTML=`<div class="verdict ${ok?'ok':'ng'}">${ok?'正解！':'ざんねん'} ${m.name}は<b>${ans}</b></div><div class="expl">${st.e}</div>${nextBtn()}`;
+      $('#nx').onclick=nextStep;$('#nx').focus({preventScroll:true});
+    });
+  }else if(st.t==='react'){
+    let h=`<div class="rx" style="${st.stack?'flex-direction:column':''}">`;
+    st.frames.forEach((f,i)=>{
+      h+=`<div class="fr" style="${st.stack?'max-width:520px;width:100%':''}">${molSvg(f.mol,{L:st.stack?26:34,zoom:st.stack?1.0:1.25,maxw:st.stack?420:230})}<div class="nm">${f.n.replace(/\n/g,'<br>')}</div></div>`;
+      if(i<st.frames.length-1)h+=`<div class="ar"><b>${st.stack?'↓':'→'}</b>${st.arrows[i]}${st.ax&&!st.stack?'<br>'+st.ax:''}</div>`;
+    });
+    h+='</div>';
+    body.innerHTML=`${head}<h2 class="lt">変化をながめよう</h2><div class="fig">${h}<div class="cap">${st.cap}${st.ax&&!st.stack?'　（矢印の下は補酵素の変化）':''}</div></div>${nextBtn()}`;
+    $('#nx').onclick=nextStep;
+  }
+}
+function lessonEnd(){
+  const L=LESSONS[LS.i];
+  LDONE[L.id]={stars:LS.stars,total:LS.total};
+  $('#lprog i').style.width='100%';$('#lstars').textContent=`★ ${LS.stars}/${LS.total}`;
+  const nxt=LESSONS[LS.i+1];
+  $('#lbody').innerHTML=`<span class="kick">レッスン${L.no}　おわり</span><h2 class="lt">★ ${LS.stars} / ${LS.total}</h2>
+   <p>${LS.missed.length?'まちがえたところを、もう一度ながめておきましょう。':'ぜんぶ初見で正解です。'}</p>
+   ${LS.missed.length?`<details open><summary>復習（${LS.missed.length}件）</summary>${LS.missed.map(m=>`<p><b>${m.q}</b><br>答え：${m.a}<br><span class="sub">${m.e}</span></p>`).join('')}</details>`:''}
+   <div class="btns">${nxt?`<button class="btn primary" id="n1" type="button">レッスン${nxt.no}へ</button>`:`<button class="btn primary" id="n2" type="button">第2部のすごろくへ</button>`}<button class="btn ghost" id="n0" type="button">ホームにもどる</button></div>`;
+  if(nxt)$('#n1').onclick=()=>openLesson(LS.i+1);else $('#n2').onclick=startVitaminGame;
+  $('#n0').onclick=goHome;
+  $('#lscroll').scrollTop=0;
+}
+function goHome(){renderHome();showView('home');}
+
+/* =====================================================
+   第2部：ビタミン路線すごろく
+   ===================================================== */
+const LINES={body:'#6b7b8a',water:'#2f7bf0',fat:'#e0851a'};
+const NODES=[];const byId={};
+function V(id,n,f,x,y,o={}){const nd=Object.assign({id,n,f,x,y,lp:'b'},o);NODES.push(nd);byId[id]=nd;}
+// 水溶性・脂溶性ビタミン： s=構造 k=はたらき d=足りないと fd=食品
+V('FOOD','食事','食事',90,660,{start:1,eff:{kp:2},d:'ここがスタート。止まると「ごはん」で知識ポイント+2。ビタミンは食べ物として口から入ります。'});
+V('KIT','調理','台所（調理）',290,660,{ev:1,d:'調理や食べ方で、ビタミンは増えたり減ったりします。'});
+V('SKIN','皮膚','皮膚',490,660,{ev:1,d:'日光（紫外線）が当たる場所。ビタミンDが皮膚でつくられます。'});
+V('TISS','全身の\n組織','全身の組織',690,660,{ev:1,d:'吸収されたビタミンが実際に働く場所。体の中のできごとが起こります。'});
+V('LIV','肝臓','肝臓',900,620,{q:1,dest:1,d:'ビタミンの「貯蔵庫」。特に脂溶性ビタミンA・D・E・Kや、B12がたくわえられます。胆汁もここでつくられます。'});
+V('BLOOD','血液','血液',1040,440,{q:1,d:'水溶性ビタミンは血液にとけて運ばれます。脂溶性は、血液中ではタンパク質などと結合して運ばれます（例：ビタミンAはレチノール結合タンパク）。'});
+V('STO','胃','胃',130,520,{q:1,d:'胃の壁細胞から、塩酸と一緒に「内因子」が分泌されます。内因子はビタミンB12の吸収に必要です。'});
+V('GUT','小腸','小腸（吸収）',260,420,{q:1,d:'栄養素を吸収する主役。ここから先、水溶性ビタミンは上の路線（血管へ）、脂溶性ビタミンは下の路線（胆汁酸ミセルへ）に分かれます。'});
+V('W0','毛細血管\n門脈','絨毛の毛細血管・門脈',260,250,{lp:'r',d:'水溶性ビタミンは小腸の絨毛から毛細血管に入り、門脈を通って運ばれます。脂溶性の路線とは別のルートです。'});
+const WSV=[
+ ['B1','B1','ビタミンB1（チアミン）',360,130,'t',{s:'水に溶ける。チアミンにリン酸が2つついた「TPP（チアミンピロリン酸）」が補酵素の本体。',k:'TPPが、PDH・α-ケトグルタル酸脱水素酵素・トランスケトラーゼで、糖質をエネルギーに変える反応を助ける。',d:'脚気、ウェルニッケ脳症。乳酸がたまりやすい。',fd:'豚肉、玄米、豆類'}],
+ ['B2','B2','ビタミンB2（リボフラビン）',440,130,'b',{s:'水に溶ける。FADとFMNの材料。光に弱い。',k:'FAD・FMNが、コハク酸脱水素酵素やβ酸化の脱水素反応で水素（電子）を受け取る。',d:'口角炎、口内炎、舌炎、脂漏性皮膚炎。',fd:'レバー、乳製品、卵'}],
+ ['NIA','ナイアシン','ナイアシン',520,130,'t',{s:'水に溶ける。ピリジン環をもつ。NAD⁺とNADP⁺の材料。トリプトファンから体内でも合成できる（約60mg→ナイアシン1mg）。',k:'NAD⁺は脱水素酵素の電子の運び屋。解糖系・TCA回路・β酸化・アルコール代謝で働く。NADP⁺は脂肪酸合成などの還元反応に。',d:'ペラグラ（皮膚炎・下痢・認知症）。',fd:'肉、魚、きのこ'}],
+ ['PAN','パント\nテン酸','パントテン酸',600,130,'b',{s:'水に溶ける。CoA（補酵素A）の材料。',k:'CoAがアセチル基などのアシル基を運ぶ。アセチルCoAや脂肪酸代謝の主役。',d:'不足はまれ（多くの食品に含まれる）。',fd:'レバー、納豆、卵'}],
+ ['B6','B6','ビタミンB6',680,130,'t',{s:'水に溶ける。ピリドキシンなどの総称。活性型はPLP（ピリドキサールリン酸）。',k:'PLPが、アミノ基転移（AST・ALT）や脱炭酸などのアミノ酸代謝を助ける。',d:'皮膚炎、貧血、けいれん。たんぱく質が多い食事ほど必要量が増える。',fd:'マグロ、鶏肉、バナナ'}],
+ ['BIO','ビオチン','ビオチン',760,130,'b',{s:'水に溶ける。カルボキシラーゼ（CO₂をつける酵素）の補酵素。腸内細菌も合成する。',k:'ピルビン酸カルボキシラーゼ・アセチルCoAカルボキシラーゼなどで、CO₂をつける反応を助ける。',d:'皮膚炎、脱毛。生卵白のアビジンが結合すると欠乏の原因に。',fd:'レバー、卵黄、大豆'}],
+ ['FOL','葉酸','葉酸',840,130,'t',{s:'水に溶ける。プテリジン環＋パラアミノ安息香酸＋グルタミン酸。活性型はテトラヒドロ葉酸（THF）。',k:'THFが一炭素単位（メチル基など）を運ぶ。DNAの材料づくりとアミノ酸代謝に必要。',d:'巨赤芽球性貧血。妊娠初期の不足は、胎児の神経管閉鎖障害のリスクになる。',fd:'緑の葉野菜、レバー、枝豆'}],
+ ['IF','回腸\n内因子','回腸（B12の吸収）',920,130,'b',{s:'（ビタミンではなく、吸収の関所）',k:'胃の壁細胞から出た内因子とB12が結合し、回腸の受容体でそのまま吸収される。',d:'内因子がない（胃全摘後・萎縮性胃炎など）とB12を吸収できず、悪性貧血になる。',fd:'—',noCard:true}],
+ ['B12','B12','ビタミンB12（コバラミン）',1000,130,'t',{s:'水に溶ける。中心にコバルトをもつ大きな分子。',k:'メチルマロニルCoAムターゼ（奇数鎖脂肪酸・一部のアミノ酸の代謝）と、メチオニンシンターゼ（葉酸と連携）の補酵素。',d:'巨赤芽球性貧血（悪性貧血）、神経障害。',fd:'動物性食品（レバー、貝、魚）。植物性食品にはほぼない。'}],
+ ['VC','C','ビタミンC（アスコルビン酸）',1090,230,'r',{s:'水に溶ける。OHが多く、環状（ラクトン環）。強い還元力をもつ。',k:'コラーゲン合成でプロリン・リジンを水酸化する酵素を働かせる。抗酸化。非ヘム鉄の吸収を助ける。',d:'壊血病（歯ぐきの出血、傷が治りにくい）。',fd:'ピーマン、ブロッコリー、柑橘'}]
+];
+WSV.forEach(([id,n,f,x,y,lp,o])=>V(id,n,f,x,y,Object.assign({lp,cat:'w',vit:!o.noCard,q:1,dest:1},o)));
+V('MIC','胆汁酸\nミセル','胆汁酸ミセル',400,420,{q:1,dest:1,lp:'b',d:'脂溶性ビタミンは、胆汁酸の力で脂質といっしょに小さな油の粒（ミセル）に入って、はじめて腸の細胞に取り込まれます。'});
+const FSV=[
+ ['VA','ビタミン\nA','ビタミンA（レチノール）',560,290,{s:'脂溶性。炭素20個の環＋鎖で、OHは1つだけ（レッスン3の分子）。',k:'①視覚：11-cis-レチナールが光を受けるロドプシンの材料。②上皮の分化：レチノイン酸が核の受容体（RAR・RXR）に結合し、遺伝子のスイッチを入れる。',d:'夜盲症、角膜・結膜の乾燥、粘膜の角化（感染しやすい）。過剰：頭痛、胎児奇形（妊娠初期の過剰摂取）。',fd:'レバー、うなぎ（レチノール）／にんじん、ほうれん草（β-カロテン）'}],
+ ['VD','ビタミン\nD','ビタミンD',560,380,{s:'脂溶性。コレステロールからできるステロイド骨格。皮膚で紫外線を受けて合成される。',k:'肝（25位）→腎（1α位）で水酸化されて活性型になり、小腸でのカルシウム・リンの吸収を促す（核の受容体に結合）。',d:'小児：くる病、成人：骨軟化症。過剰：高カルシウム血症。',fd:'さけ、さんま、きのこ'}],
+ ['VE','ビタミン\nE','ビタミンE（トコフェロール）',560,470,{s:'脂溶性。長い炭化水素の側鎖で細胞膜にささる。',k:'細胞膜の不飽和脂肪酸が酸化されるのを防ぐ抗酸化ビタミン。',d:'溶血性貧血（未熟児など）、神経障害（まれ）。',fd:'植物油、ナッツ、アーモンド'}],
+ ['VK','ビタミン\nK','ビタミンK',560,560,{s:'脂溶性。ナフトキノン環＋炭化水素の側鎖。K1（植物）、K2（納豆菌・腸内細菌）。',k:'血液凝固因子（II・VII・IX・X）のグルタミン酸をγ-カルボキシ化し、カルシウムと結合できるようにする。骨のオステオカルシンにも。',d:'出血傾向、新生児の頭蓋内出血（新生児K欠乏出血症）。ワルファリンはKの働きを妨げる。',fd:'納豆（K2）、緑の葉野菜（K1）'}]
+];
+FSV.forEach(([id,n,f,x,y,o])=>V(id,n,f,x,y,Object.assign({lp:'r',cat:'f',vit:true,q:1,dest:1},o)));
+V('CHY','カイロ\nミクロン','カイロミクロン',720,430,{q:1,lp:'b',d:'腸の細胞でつくられるリポタンパク質の粒。脂質や脂溶性ビタミンを包み、血管ではなくリンパ管へ出ていきます。'});
+V('LYM','リンパ管','リンパ管',870,430,{lp:'b',d:'カイロミクロンはリンパ管を通り、胸管から血液に合流します。水溶性の路線のように、すぐ門脈には入りません。'});
+const EDGES=[
+ ['FOOD','KIT','body'],['KIT','SKIN','body'],['SKIN','TISS','body'],['TISS','LIV','body'],['LIV','BLOOD','body'],['FOOD','STO','body'],['STO','GUT','body'],
+ ['GUT','W0','water'],['W0','B1','water'],['B1','B2','water'],['B2','NIA','water'],['NIA','PAN','water'],['PAN','B6','water'],['B6','BIO','water'],['BIO','FOL','water'],['FOL','IF','water'],['IF','B12','water'],['B12','VC','water'],['VC','BLOOD','water'],
+ ['GUT','MIC','fat'],['MIC','VA','fat'],['MIC','VD','fat'],['MIC','VE','fat'],['MIC','VK','fat'],['VA','CHY','fat'],['VD','CHY','fat'],['VE','CHY','fat'],['VK','CHY','fat'],['CHY','LYM','fat'],['LYM','BLOOD','fat']
+];
+const ADJ={};NODES.forEach(n=>ADJ[n.id]=[]);EDGES.forEach(([a,b])=>{ADJ[a].push(b);ADJ[b].push(a);});
+const DIST={};NODES.forEach(s=>{const d={[s.id]:0},q=[s.id];while(q.length){const u=q.shift();ADJ[u].forEach(v=>{if(!(v in d)){d[v]=d[u]+1;q.push(v);}});}DIST[s.id]=d;});
+const DESTS=NODES.filter(n=>n.dest).map(n=>n.id);
+const VITS=NODES.filter(n=>n.vit).map(n=>n.id);
+
+/* 問題 [駅ID, 問題, [正解,誤1,誤2,誤3], 解説] */
+const QS=[
+['B1','糖質をたくさん食べる人でビタミンB1の必要量が増えるのはなぜ？',['糖質をエネルギーにする反応（PDHなど）がB1（TPP）依存だから','B1が糖質の材料になるから','B1が糖質の吸収を妨げるから','糖質がB1を壊すから'],'★PDH・α-ケトグルタル酸脱水素酵素・トランスケトラーゼはTPPが補酵素。糖質をエネルギーにする量が増えるほど、TPPの出番も増えます。'],
+['B1','脚気で血中に乳酸が増える主な理由は？',['PDHが働けず、ピルビン酸が乳酸にまわるから','乳酸を分解する酵素が増えるから','肝臓が乳酸をつくりすぎるから','筋肉が乳酸を吸収できなくなるから'],'PDHはピルビン酸をアセチルCoAにする酵素。B1（TPP）が足りないと、ピルビン酸がたまって一部が乳酸になります。'],
+['B2','ビタミンB2の活性型として働く補酵素は？',['FADとFMN','NAD⁺とNADP⁺','CoA','TPP'],'B2（リボフラビン）はFAD・FMNの材料。ナイアシンはNAD⁺、パントテン酸はCoA、B1はTPPです。'],
+['B2','牛乳を透明な容器に入れて日光に当てると、特に減りやすいビタミンは？',['ビタミンB2','ビタミンB12','ビタミンC','ビタミンK'],'★リボフラビンは光に不安定。牛乳が遮光された容器に入っているのはこのためです。'],
+['NIA','体内でトリプトファン60mgから合成できるナイアシンの量は？',['1mg','6mg','60mg','0.1mg'],'★ナイアシン当量：トリプトファン60mg＝ナイアシン1mg。食事のナイアシン量はこれも合わせて評価します。'],
+['NIA','NAD⁺の役割として正しいのは？',['脱水素酵素から電子（水素）を受け取る運び屋','アセチル基を運ぶ','CO₂をつける','アミノ基を運ぶ'],'酸化される分子から電子を受け取りNADHになります（レッスン4）。アセチル基を運ぶのはCoA、CO₂をつけるのはビオチンです。'],
+['PAN','CoA（補酵素A）の材料になるビタミンは？',['パントテン酸','ナイアシン','ビオチン','葉酸'],'CoA＝パントテン酸＋ADP＋システアミン。アセチルCoAの「CoA」がこれです。'],
+['B6','AST・ALT（アミノ基転移酵素）の補酵素になるビタミンは？',['ビタミンB6（PLP）','ビタミンB1','ビタミンB12','葉酸'],'★アミノ基を別の分子に移すとき、PLPが仲立ちをします。肝障害のとき血中のAST・ALTが上がります。'],
+['B6','たんぱく質を多く摂る人で、ビタミンB6の必要量が増えるのはなぜ？',['アミノ酸代謝にPLPが多く使われるから','B6がたんぱく質に変わるから','たんぱく質がB6の吸収を妨げるから','B6が尿から出てしまうから'],'B6（PLP）はアミノ酸の代謝の補酵素。アミノ酸が多いほど、必要な量も増えます。'],
+['BIO','生卵白を大量に食べ続けるとビオチン欠乏になる理由は？',['卵白のアビジンがビオチンに強く結合して吸収を妨げるから','卵白がビオチンを壊すから','卵白にビオチンが入っていないから','ビオチンが尿に出るから'],'★アビジンは加熱すると働かなくなります。卵は加熱すれば心配ありません。'],
+['BIO','ビオチンを補酵素とする酵素はどれ？',['ピルビン酸カルボキシラーゼ','ピルビン酸脱水素酵素','乳酸脱水素酵素','アルコール脱水素酵素'],'ビオチンはCO₂をつけるカルボキシラーゼの補酵素。ピルビン酸＋CO₂→オキサロ酢酸の反応を助けます。'],
+['FOL','妊娠を考える女性にとくに葉酸が勧められる理由は？',['胎児の神経管閉鎖障害のリスクを下げるため','母乳の量を増やすため','胎児の骨を強くするため','つわりを防ぐため'],'★葉酸（THF）はDNAの材料づくりに必要で、細胞分裂がさかんな妊娠初期にとくに重要です。'],
+['FOL','巨赤芽球性貧血の原因になる2つの栄養素は？',['葉酸とビタミンB12','鉄とビタミンC','ビタミンDとカルシウム','ビタミンKとB6'],'★どちらもDNA合成に関わり、不足すると赤血球が大きく未熟なまま育ちます（核酸合成の障害）。'],
+['IF','内因子が不足してB12を吸収できずに起こる貧血は？',['悪性貧血','鉄欠乏性貧血','溶血性貧血','再生不良性貧血'],'★内因子がないとB12が吸収されず、巨赤芽球性貧血（悪性貧血）になります。胃全摘後も起こります。'],
+['IF','内因子を分泌するのはどこ？',['胃の壁細胞','肝臓','膵臓','回腸の上皮細胞'],'壁細胞は塩酸と内因子を出します。内因子とB12の複合体を、回腸が吸収します。'],
+['B12','ビタミンB12を植物性食品からほとんど摂れないのはなぜ？',['B12は微生物がつくり、動物の体内にたくわえられるから','植物がB12を分解するから','植物は水溶性ビタミンを含まないから','B12が熱で壊れるから'],'B12をつくれるのは細菌など微生物。動物性食品に蓄積されます。完全菜食の人は欠乏に注意が必要です。'],
+['B12','B12の分子の中心にある金属は？',['コバルト','鉄','亜鉛','マグネシウム'],'コバルトを含むので「コバラミン」。鉄はヘモグロビン、マグネシウムはクロロフィルの中心です。'],
+['VC','ビタミンC欠乏で壊血病（出血しやすくなる）が起こる理由は？',['コラーゲンの合成（水酸化）ができなくなるから','血液が固まらなくなるから','赤血球が壊れるから','カルシウムが吸収されないから'],'★Cはコラーゲンのプロリン・リジンを水酸化する酵素に必要。コラーゲンが弱いと血管や歯ぐきがもろくなります。'],
+['VC','ビタミンCが非ヘム鉄の吸収を助ける理由は？',['Fe³⁺をFe²⁺に還元するから','鉄を酸化するから','鉄を分解するから','鉄にリン酸をつけるから'],'小腸で吸収されやすいのはFe²⁺。ビタミンCの強い還元力（レッスン4）が、Fe³⁺をFe²⁺に変えます。'],
+['VA','ビタミンAが粘膜に必要な理由はどれ？',['レチノイン酸が遺伝子のスイッチを入れ、上皮細胞が粘液をつくる細胞に分化するから','粘膜をつくる材料そのものだから','粘膜に血液を集めるから','粘膜のカルシウム吸収を高めるから'],'★脂溶性のレチノイン酸は細胞膜を通りぬけ、核の受容体（RAR・RXR）に結合して遺伝子を調節します。足りないと上皮が角化して粘液が出にくくなり、乾燥・感染しやすくなります。'],
+['VA','暗いところで見えにくくなる夜盲症の原因は？',['ロドプシンの材料（11-cis-レチナール）が不足するから','水晶体が白くにごるから','視神経が圧迫されるから','涙が出すぎるから'],'ロドプシンは暗所の視覚を担う色素。ビタミンAから作られるレチナールが、光を受けると形が変わって信号になります。'],
+['VA','ビタミンAがレチノイン酸になる過程は酸化？還元？',['酸化（C−OH→C＝O→COOH）','還元（C−OHが増える）','加水分解','リン酸化'],'レッスン4で見たとおり、末端が酸化されて酸素が増えます。エタノール→酢酸と同じパターンです。'],
+['VA','β-カロテン（プロビタミンA）を摂りすぎても、ビタミンA過剰症が起こりにくいのはなぜ？',['体内でビタミンAに変わる量が調節されるから','β-カロテンが吸収されないから','すぐに尿に出るから','熱で壊れるから'],'必要な分だけビタミンAに変換されます。なお摂りすぎると皮膚が黄色くなること（柑皮症）はあります。'],
+['VD','ビタミンDが皮膚でつくられるときに必要なものは？',['紫外線','赤外線','酸素の欠乏','胆汁酸'],'★皮膚のコレステロール由来の分子（7-デヒドロコレステロール）が、紫外線でビタミンD₃になります。'],
+['VD','ビタミンDが活性型になる臓器の順番は？',['肝臓 → 腎臓','腎臓 → 肝臓','小腸 → 肺','皮膚 → 胃'],'★肝臓で25位、腎臓で1α位が水酸化されて、活性型（1,25-ジヒドロキシビタミンD）になります。腎臓病でDが不足しやすい理由です。'],
+['VD','ビタミンD欠乏で小児に起こるのは？',['くる病','壊血病','脚気','夜盲症'],'★Dが足りないとカルシウム・リンが吸収されず、骨が石灰化しません。成人では骨軟化症です。'],
+['VE','ビタミンEが「抗酸化ビタミン」といわれる意味は？',['細胞膜の脂質が酸化されるのを防ぐ','細胞を酸化して殺菌する','酸素を運ぶ','脂肪を酸化してエネルギーにする'],'長い炭化水素の側鎖で細胞膜にささり、膜の不飽和脂肪酸が過酸化されるのを防ぎます。'],
+['VK','ビタミンKが血液凝固に必要な理由は？',['凝固因子のグルタミン酸をγ-カルボキシ化し、Ca²⁺と結合できるようにするから','血小板の材料になるから','フィブリノーゲンをつくるから','血管を収縮させるから'],'★凝固因子（II・VII・IX・X）がカルシウムを介して働くために、Kが必要です。'],
+['VK','新生児にビタミンKを与える理由は？',['腸内細菌がまだおらず、体内のKが少ないから','Kが骨を作るから','母乳にKが多すぎるから','新生児は日光が当たらないから'],'K2は腸内細菌も合成しますが、新生児は腸内細菌が未発達で、胎盤を通るKも少ない。出血（頭蓋内出血）の予防のため投与されます。'],
+['VK','ワルファリン（抗凝固薬）の働きを弱めてしまう食品は？',['納豆','牛乳','りんご','白米'],'ワルファリンはKの働きを妨げて血を固まりにくくします。納豆菌がつくるK2は薬の効果を弱めるため、服用中は医師の指示にしたがいます。'],
+['MIC','胆汁酸の役割として正しいのは？',['脂質を細かい粒（ミセル）にして吸収を助ける','たんぱく質を分解する','糖質を分解する','ビタミンCを吸収する'],'★胆汁酸は水にも油にもなじむ両親媒性。脂質と脂溶性ビタミンを包んで小さな粒にします。胆汁は肝臓でつくられ、胆嚢で濃縮されます。'],
+['CHY','カイロミクロンが運ばれる経路は？',['リンパ管を通って血液へ','門脈を通って直接肝臓へ','尿管を通って腎臓へ','気管を通って肺へ'],'★脂質を含む粒は大きすぎて毛細血管に入れないので、リンパ管から胸管を通り、血液に合流します。'],
+['GUT','水溶性ビタミンが小腸で吸収されたあと通る経路は？',['毛細血管 → 門脈 → 肝臓','リンパ管 → 胸管','胆管 → 十二指腸','気道 → 肺'],'脂溶性（リンパ管）との違いを整理しましょう。水溶性は血管、脂溶性はミセル→カイロミクロン→リンパ管です。'],
+['STO','胃の壁細胞が分泌するものは？',['塩酸と内因子','ペプシノーゲンと胆汁','アミラーゼとリパーゼ','インスリン'],'壁細胞から塩酸と内因子。内因子はビタミンB12の吸収に必須です。'],
+['LIV','肝臓に多くたくわえられるビタミンはどれ？',['ビタミンA','ビタミンC','ビタミンB1','ナイアシン'],'★A・D・E・K（脂溶性）とB12は肝臓に貯蔵されます。レバーにAが多いのもこのため。水溶性は余ると尿から出ます。'],
+['BLOOD','血液中でビタミンA（レチノール）を運ぶのは？',['レチノール結合タンパク（RBP）','ヘモグロビン','赤血球そのもの','胆汁酸'],'脂溶性のレチノールは血液にそのままではとけず、タンパク質に結合して運ばれます。']
+];
+const EVENTS={
+ KIT:[
+  {t:'野菜を茹でこぼした',d:'水溶性のビタミンB1やCは茹で汁にとけ出します。汁ごと食べれば損失は減ります。',fx:'KP −2',kp:-2},
+  {t:'牛乳を日なたに置きっぱなし',d:'ビタミンB2は光で壊れやすい。遮光容器にするのはこのためです。',fx:'KP −2',kp:-2},
+  {t:'生卵白ばかり食べた',d:'卵白のアビジンがビオチンに強く結合して吸収を妨げます（加熱すれば失活）。',fx:'KP −2',kp:-2},
+  {t:'にんじんを油で炒めた',d:'β-カロテンは脂溶性。油といっしょだと吸収が上がり、体内でビタミンAに変わります。ビタミンAの駅へワープ！',fx:'ワープ',tp:'VA'},
+  {t:'精白米ばかりの食事',d:'精白でぬか（胚芽）が取り除かれ、ビタミンB1が大きく減ります。B1の駅へワープ！',fx:'ワープ',tp:'B1'},
+  {t:'極端な脂質制限ダイエット',d:'ミセルがつくられにくく、脂溶性ビタミン（A・D・E・K）の吸収が落ちます。',fx:'KP −2',kp:-2},
+  {t:'レバーと緑黄色野菜の食事',d:'ビタミンA・葉酸・鉄などをバランスよく摂れました。',fx:'KP +3',kp:3}
+ ],
+ SKIN:[
+  {t:'日光浴をした',d:'皮膚のコレステロール由来の分子が紫外線でビタミンDになります。ビタミンDの駅へワープ！',fx:'ワープ',tp:'VD'},
+  {t:'ずっと室内にこもっていた',d:'紫外線を浴びないと、皮膚でのビタミンD合成が減ります。',fx:'KP −1',kp:-1},
+  {t:'さけときのこの食事',d:'食事からもビタミンDが摂れます。',fx:'KP +2',kp:2}
+ ],
+ TISS:[
+  {t:'お酒を飲みすぎた',d:'アルコールを多く飲む人は、ビタミンB1の吸収・貯蔵が落ちて不足しやすくなります。B1の駅へワープ！',fx:'ワープ',tp:'B1'},
+  {t:'ケガの傷がなかなか治らない',d:'コラーゲンの合成にはビタミンCが必要です。ビタミンCの駅へワープ！',fx:'ワープ',tp:'VC'},
+  {t:'暗いところで見えにくい',d:'暗所の視覚をつかさどるロドプシンの材料はビタミンA。ビタミンAの駅へワープ！',fx:'ワープ',tp:'VA'},
+  {t:'妊娠を考えて葉酸をとった',d:'DNA合成に必要な葉酸を、食事＋サプリで補うよう勧められます。',fx:'KP +3',kp:3}
+ ]
+};
+
+/* ---- 描画 ---- */
+const svg=$('#board');let G=null,zoomed=true;
+function kindOf(n){if(n.start)return'start';if(n.ev)return'event';if(n.cat==='w')return'w';if(n.cat==='f')return'f';return'organ';}
+function labelSvg(n){
+  if(!n.n)return'';const L=n.n.split('\n');let x=0,y=0,a='middle';
+  if(n.lp==='b')y=42;else if(n.lp==='t')y=-32-(L.length-1)*16;
+  else if(n.lp==='l'){x=-33;a='end';y=5-(L.length-1)*8;}else{x=33;a='start';y=5-(L.length-1)*8;}
+  return`<text class="lbl" x="${x}" y="${y}" text-anchor="${a}">${L.map((s,i)=>`<tspan x="${x}" dy="${i?16:0}">${s}</tspan>`).join('')}</text>`;
+}
+function drawBoard(){
+  let h='';
+  h+=`<rect class="zone-body" x="10" y="10" width="1180" height="780" rx="50"/>`;
+  h+=`<rect class="zone-w" x="320" y="70" width="780" height="130" rx="30"/>`;
+  h+=`<rect class="zone-f" x="380" y="255" width="530" height="340" rx="30"/>`;
+  h+=`<text class="zlabel" x="336" y="96" style="fill:var(--water)">水溶性ビタミンの路線（血管へ）</text>`;
+  h+=`<text class="zlabel" x="396" y="282" style="fill:var(--fat)">脂溶性ビタミンの路線（ミセル→リンパ管）</text>`;
+  h+=`<text class="zlabel" x="34" y="48" style="fill:var(--muted)">体の中のめぐり</text>`;
+  EDGES.forEach(([a,b,l])=>{const A=byId[a],B=byId[b];h+=`<line class="edge" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="${LINES[l]}"/>`;});
+  NODES.forEach(n=>{
+    const k=kindOf(n);
+    h+=`<g class="node k-${k}" data-id="${n.id}" transform="translate(${n.x},${n.y})">`;
+    h+=`<circle class="destring" r="36"/><circle class="c" r="25"/>`;
+    h+=`<text class="in">${n.start?'+2':n.ev?'！':n.vit?(n.cat==='w'?'水':'脂'):''}</text>`;
+    if(n.q)h+=`<circle class="qb" cx="22" cy="-22" r="9"/><text class="qt" x="22" y="-22">?</text>`;
+    if(n.vit)h+=`<circle class="got" cx="-22" cy="-22" r="9"/>`;
+    h+=labelSvg(n)+`</g>`;
+  });
+  h+=`<g id="tokens"></g><g id="fxl"></g>`;
+  svg.innerHTML=h;
+  svg.querySelectorAll('.node').forEach(g=>g.addEventListener('click',()=>onNodeClick(g.dataset.id)));
+}
+const nodeEl=id=>svg.querySelector(`.node[data-id="${id}"]`);
+function renderTokens(){
+  $('#tokens').innerHTML=G.players.map(p=>`<g class="tok" id="tok${p.i}"><circle r="14" fill="${p.color}"/><text>${p.emoji}</text></g>`).join('');
+  G.players.forEach(placeToken);
+}
+function placeToken(p){
+  const n=byId[p.pos];const here=G.players.filter(q=>q.pos===p.pos);const idx=here.indexOf(p);
+  $('#tok'+p.i).style.transform=`translate(${n.x+(idx-(here.length-1)/2)*26}px,${n.y-40}px)`;
+}
+function markCur(p){G.players.forEach(q=>{const t=$('#tok'+q.i);if(t)t.classList.toggle('cur',q===p);});}
+function markDest(){svg.querySelectorAll('.node.dest').forEach(g=>g.classList.remove('dest'));const g=nodeEl(G.dest);if(g){g.classList.add('dest');g.parentNode.appendChild(g);$('#tokens').parentNode.appendChild($('#tokens'));$('#fxl').parentNode.appendChild($('#fxl'));}}
+function markCards(p){svg.querySelectorAll('.node.have').forEach(g=>g.classList.remove('have'));p.cards.forEach(id=>{const g=nodeEl(id);if(g)g.classList.add('have');});}
+function fx(id,text,color){
+  const n=byId[id];const el=document.createElementNS('http://www.w3.org/2000/svg','text');
+  el.setAttribute('class','fx');el.setAttribute('x',n.x);el.setAttribute('y',n.y-58);el.setAttribute('fill',color||'#1d6fe8');el.textContent=text;
+  $('#fxl').appendChild(el);setTimeout(()=>el.remove(),1500);
+}
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600);}
+let cam={x:0,y:0,w:1200,h:800},camRaf=0;
+function camTo(t,ms=480){
+  cancelAnimationFrame(camRaf);const s={...cam};const t0=performance.now();
+  const step=now=>{const k=Math.min(1,(now-t0)/ms);const e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+    for(const p of['x','y','w','h'])cam[p]=s[p]+(t[p]-s[p])*e;
+    svg.setAttribute('viewBox',`${cam.x} ${cam.y} ${cam.w} ${cam.h}`);if(k<1)camRaf=requestAnimationFrame(step);};
+  camRaf=requestAnimationFrame(step);
+}
+function focusOn(id,ms){
+  const r=svg.getBoundingClientRect();const asp=(r.width/r.height)||1.5;
+  if(!zoomed){const w=Math.max(1200,800*asp),h=w/asp;camTo({x:(1200-w)/2,y:(800-h)/2,w,h},ms);return;}
+  const w=asp<1?440:660,h=w/asp;const n=byId[id];
+  const x=Math.min(Math.max(n.x-w/2,-30),1230-w),y=Math.min(Math.max(n.y-h/2+20,-20),820-h);
+  camTo({x:w>1230?-15:x,y:h>840?-20:y,w,h},ms);
+}
+
+/* ---- 状態 ---- */
+const COLORS=['#e03c31','#2fa84f','#f08c00','#7a4fd0'];const EMOJI=['🍎','🍏','🍊','🍇'];
+const fmt=n=>String(n);
+function newGame(humans,cpus,rounds){
+  const players=[];
+  for(let i=0;i<humans+cpus;i++)players.push({i,name:i<humans?(humans===1?'あなた':'P'+(i+1)):'CPU'+(i-humans+1),human:i<humans,color:COLORS[i],emoji:EMOJI[i],pos:'FOOD',prev:null,kp:5,cards:new Set(),skip:0,arr:0,qOk:0,qAll:0,full:false});
+  G={players,turn:0,rounds,dest:null,seen:new Set(),missed:[]};G.dest=pickDest();
+}
+function pickDest(){
+  const occ=new Set(G.players.map(p=>p.pos));
+  const c=DESTS.filter(id=>!occ.has(id)&&id!==G.dest&&G.players.every(p=>DIST[p.pos][id]>=3));
+  const pool=c.length?c:DESTS.filter(id=>id!==G.dest);return pool[Math.floor(Math.random()*pool.length)];
+}
+const curPlayer=()=>G.players[G.turn%G.players.length];
+function updateHUD(){
+  const n=G.players.length,p=curPlayer();const day=Math.min(G.rounds,Math.floor(G.turn/n)+1);
+  $('#day').textContent=`${day}日目 / ${G.rounds}日`;
+  const dn=byId[G.dest];
+  $('#dest').innerHTML=`<span class="chip">目的地</span><span>🚩 ${dn.f}</span><span style="color:var(--muted);font-weight:500">あと${DIST[p.pos][G.dest]}マス</span>`;
+  $('#players').innerHTML=G.players.map(q=>`<div class="pcard${q===p?' cur':''}" style="--pc:${q.color}"><div class="nm">${q.emoji} ${q.name}${q.skip?'（休み）':''}</div><div class="atp">${fmt(q.kp)}<small>KP</small></div><div class="cd">カード <b>${q.cards.size}</b>/${VITS.length}</div></div>`).join('');
+}
+function gainKP(p,v,at){p.kp+=v;fx(at||p.pos,`${v>0?'+':'−'}${Math.abs(v)} KP`,v>0?'#1d6fe8':'#d92d20');updateHUD();}
+
+/* ---- モーダル ---- */
+function showCard(html,buttons){
+  return new Promise(res=>{
+    const card=$('#card');card.innerHTML=html+`<div class="btns">${buttons.map((b,i)=>`<button class="btn ${b.cls||''}" type="button" data-i="${i}">${b.t}</button>`).join('')}</div>`;
+    $('#overlay').hidden=false;card.scrollTop=0;
+    card.querySelectorAll('.btns .btn').forEach(b=>b.onclick=()=>{$('#overlay').hidden=true;res(+b.dataset.i);});
+    const f=card.querySelector('.btns .btn');if(f)f.focus({preventScroll:true});
+  });
+}
+function pickQ(id){
+  const idx=QS.map((q,i)=>i);
+  let c=id?idx.filter(i=>QS[i][0]===id&&!G.seen.has(i)):[];
+  if(!c.length&&id)c=idx.filter(i=>QS[i][0]===id);
+  if(!c.length)c=idx.filter(i=>!G.seen.has(i));
+  if(!c.length){G.seen.clear();c=idx;}
+  const i=c[Math.floor(Math.random()*c.length)];G.seen.add(i);return QS[i];
+}
+async function askQuiz(p,q,title,reward){
+  const opts=shuffle(q[2].map((t,i)=>({t,ok:i===0})));const card=$('#card');
+  card.innerHTML=`<span class="tag">${title}</span><div class="q">${q[1]}</div><div class="opts">${opts.map((o,i)=>`<button class="opt" type="button" data-i="${i}">${o.t}</button>`).join('')}</div><div id="qres"></div>`;
+  $('#overlay').hidden=false;card.scrollTop=0;
+  const pick=await new Promise(res=>card.querySelectorAll('.opt').forEach(b=>b.onclick=()=>res(+b.dataset.i)));
+  const ok=opts[pick].ok;
+  card.querySelectorAll('.opt').forEach((b,i)=>{b.disabled=true;if(opts[i].ok)b.classList.add('ok');else if(i===pick)b.classList.add('ng');});
+  p.qAll++;if(ok){p.qOk++;p.kp+=reward;}else G.missed.push({who:p.name,q:q[1],a:q[2][0],e:q[3],node:byId[q[0]].f});
+  $('#qres').innerHTML=`<div class="verdict ${ok?'ok':'ng'}">${ok?`正解！ KP +${reward}`:'ざんねん。正解は「'+q[2][0]+'」'}</div><div class="expl">${q[3]}</div><div class="btns"><button class="btn primary" type="button" id="qnext">つぎへ</button></div>`;
+  const nb=$('#qnext');nb.focus({preventScroll:true});await new Promise(res=>nb.onclick=res);
+  $('#overlay').hidden=true;if(ok)fx(p.pos,`+${reward} KP`,'#1d6fe8');updateHUD();return ok;
+}
+
+/* ---- 進行 ---- */
+let choiceResolve=null,choiceSet=null;
+function onNodeClick(id){if(choiceSet&&choiceSet.includes(id)){const r=choiceResolve;clearChoice();r(id);}}
+function clearChoice(){svg.querySelectorAll('.node.choice').forEach(g=>g.classList.remove('choice'));choiceResolve=null;choiceSet=null;}
+function pickNode(opts){return new Promise(res=>{choiceSet=opts;choiceResolve=res;opts.forEach(id=>nodeEl(id).classList.add('choice'));});}
+function cpuChoose(p,opts){
+  if(Math.random()<.8){const best=Math.min(...opts.map(o=>DIST[o][G.dest]));const c=opts.filter(o=>DIST[o][G.dest]===best);return c[Math.floor(Math.random()*c.length)];}
+  return opts[Math.floor(Math.random()*opts.length)];
+}
+function waitRoll(){const b=$('#rollBtn');return new Promise(res=>{b.disabled=false;b.focus({preventScroll:true});b.onclick=()=>{b.disabled=true;res();};});}
+async function rollDie(){
+  const die=$('#die');die.classList.add('roll');
+  for(let i=0;i<7;i++){die.textContent=1+Math.floor(Math.random()*6);await sleep(80);}
+  const v=1+Math.floor(Math.random()*6);die.classList.remove('roll');die.textContent=v;return v;
+}
+async function takeTurn(p){
+  markCur(p);markCards(p);updateHUD();focusOn(p.pos);await sleep(500);
+  if(p.human){toast(`${p.emoji} ${p.name}の番です。サイコロを振ろう`);await waitRoll();}else{toast(`${p.emoji} ${p.name}の番`);await sleep(650);}
+  let steps=await rollDie();await sleep(250);let arrived=false;
+  while(steps>0){
+    const opts=ADJ[p.pos].filter(x=>x!==p.prev);let next;
+    if(opts.length===1)next=opts[0];
+    else if(p.human){toast(`あと${steps}マス。進む方向を選んでね`);next=await pickNode(opts);}
+    else next=cpuChoose(p,opts);
+    p.prev=p.pos;p.pos=next;steps--;placeToken(p);focusOn(p.pos,300);updateHUD();await sleep(340);
+    if(p.pos===G.dest){arrived=true;break;}
+  }
+  if(arrived)toast(`🚩 ${p.name}が目的地に到着！`);
+  await landing(p,arrived);
+}
+function infoHtml(nd){
+  const tag=nd.cat==='w'?'<span class="tag w">水溶性</span>':nd.cat==='f'?'<span class="tag f">脂溶性</span>':'';
+  let h=`${tag}<h2>${nd.f}</h2>`;
+  if(nd.s){h+=`<dl class="info"><dt>構造のひとこと</dt><dd>${nd.s}</dd><dt>はたらき</dt><dd>${nd.k}</dd><dt>足りないと</dt><dd>${nd.d}</dd>${nd.fd&&nd.fd!=='—'?`<dt>多い食品</dt><dd>${nd.fd}</dd>`:''}</dl>`;}
+  else h+=`<p>${nd.d}</p>`;
+  if(nd.eff&&nd.eff.kp)h+=`<div class="eff"><b>KP +${nd.eff.kp}</b></div>`;
+  return h;
+}
+async function landing(p,arrived){
+  const nd=byId[p.pos];
+  if(p.human)await showCard(infoHtml(nd),[{t:nd.q?'クイズに進む':'つぎへ',cls:'primary'}]);
+  else toast(`${p.emoji} ${p.name} → ${nd.f}`);
+  if(nd.eff&&nd.eff.kp)gainKP(p,nd.eff.kp);
+  if(nd.ev)await doEvent(p,nd);
+  if(nd.q&&byId[p.pos]===nd){
+    let ok;
+    if(p.human)ok=await askQuiz(p,pickQ(nd.id),nd.f,3);
+    else{ok=Math.random()<.5;if(ok){p.kp+=3;fx(p.pos,'+3 KP','#1d6fe8');}await sleep(400);updateHUD();}
+    if(ok&&nd.vit)await getCard(p,nd);
+  }
+  if(arrived&&p.pos===G.dest)await arrival(p);
+  await sleep(250);
+}
+async function getCard(p,nd){
+  if(p.cards.has(nd.id))return;
+  p.cards.add(nd.id);markCards(p);fx(nd.id,'カード獲得！','#1f9d55');updateHUD();
+  if(!p.human)toast(`${p.name}が${nd.f}のカードを獲得`);
+  if(p.cards.size===VITS.length&&!p.full){
+    p.full=true;p.kp+=10;fx(nd.id,'コンプリート +10 KP','#e0245e');updateHUD();
+    if(p.human)await showCard(`<span class="tag">コンプリート</span><h2>🎉 13種類そろった！</h2><p>ビタミンカードをすべて集めました。KP +10。</p>`,[{t:'つぎへ',cls:'primary'}]);
+    else toast(`${p.name}が13種類をコンプリート！`);
+  }
+}
+async function doEvent(p,nd){
+  const pool=EVENTS[nd.id];const ev=pool[Math.floor(Math.random()*pool.length)];
+  if(p.human)await showCard(`<span class="tag">できごと</span><h2>${ev.t}</h2><p>${ev.d}</p><div class="eff"><b class="ev">${ev.fx}</b></div>`,[{t:'つぎへ',cls:'primary'}]);
+  else toast(`${p.emoji} ${p.name}：${ev.t}`);
+  if(ev.kp)gainKP(p,ev.kp);
+  if(ev.tp){p.prev=null;p.pos=ev.tp;placeToken(p);focusOn(p.pos);await sleep(700);await landing(p,p.pos===G.dest);}
+  updateHUD();
+}
+async function arrival(p){
+  p.arr++;gainKP(p,10);
+  if(p.human){
+    await showCard(`<span class="tag">目的地ボーナス</span><h2>🎉 一番乗り！</h2><p>${byId[p.pos].f}に最初に到着しました。KP +10。さらにボーナス問題に挑戦できます。</p>`,[{t:'ボーナス問題へ',cls:'primary'}]);
+    await askQuiz(p,pickQ(null),'ボーナス問題',5);
+  }else{toast(`${p.name}が目的地ボーナス +10 KP`);await sleep(700);}
+  G.dest=pickDest();markDest();updateHUD();toast(`次の目的地：🚩 ${byId[G.dest].f}`);await sleep(900);
+}
+let RUN=0;
+async function gameLoop(token){
+  const n=G.players.length;
+  while(G.turn<G.rounds*n){
+    if(token!==RUN)return;
+    const p=curPlayer();
+    if(p.skip>0){p.skip--;toast(`${p.emoji} ${p.name}は休み`);updateHUD();await sleep(900);G.turn++;continue;}
+    await takeTurn(p);if(token!==RUN)return;G.turn++;updateHUD();
+  }
+  await endGame();
+}
+function reviewText(){return G.missed.length?G.missed.map((m,i)=>`${i+1}. 【${m.node}】${m.q}\n  答え：${m.a}\n  ${m.e}`).join('\n\n'):'間違えた問題はありません。';}
+async function endGame(){
+  focusOn('LIV');
+  const rank=G.players.slice().sort((a,b)=>b.kp-a.kp);const hum=G.players.filter(p=>p.human);
+  const stat=hum.map(p=>`${p.emoji} ${p.name}：クイズ ${p.qOk}/${p.qAll} 正解、カード ${p.cards.size}/${VITS.length}、目的地 ${p.arr}回`).join('<br>');
+  const html=`<span class="tag">ゲーム終了</span><h2>${rank[0].emoji} ${rank[0].name}の勝ち！</h2>
+  <table class="rank">${rank.map((p,i)=>`<tr><td>${i+1}位</td><td>${p.emoji} ${p.name}</td><td>${fmt(p.kp)} KP</td></tr>`).join('')}</table>
+  <p>${stat}</p>
+  <details ${G.missed.length?'open':''}><summary>復習リスト（間違えた問題 ${G.missed.length}件）</summary>${G.missed.length?G.missed.map(m=>`<p><b>${m.q}</b><br>答え：${m.a}<br><span class="sub">${m.e}</span></p>`).join(''):'<p>全問正解、または出題なしです。</p>'}</details>`;
+  while(true){
+    const i=await showCard(html,[{t:'もう一度あそぶ',cls:'primary'},{t:'復習メモをコピー',cls:'ghost'},{t:'ホームへ',cls:'ghost'}]);
+    if(i===0){showSetup();return;}
+    if(i===2){RUN++;goHome();return;}
+    const txt=reviewText();let copied=false;
+    try{await navigator.clipboard.writeText(txt);copied=true;}catch(e){}
+    if(copied)toast('復習メモをコピーしました');
+    else await showCard(`<span class="tag">復習メモ</span><p class="sub">選択してコピーしてください。</p><textarea id="rv" readonly>${txt.replace(/</g,'&lt;')}</textarea>`,[{t:'とじる'}]);
+  }
+}
+function legendHtml(){
+  const sw=(c,t)=>`<span><i class="sw" style="background:${c}"></i>${t}</span>`;
+  const ln=(c,t)=>`<span><i class="ln" style="background:${c}"></i>${t}</span>`;
+  return`<h3>駅の色</h3><div class="legend">${sw('#f2c200','スタート（食事）')}${sw('#1d6fe8','水溶性ビタミン')}${sw('#e0851a','脂溶性ビタミン')}${sw('#8e44ad','できごと！')}${sw('#e9ecef','臓器・通り道')}${sw('#ffd23f','？＝クイズ')}</div><h3>路線</h3><div class="legend">${ln(LINES.water,'水溶性（血管へ）')}${ln(LINES.fat,'脂溶性（ミセル→リンパ管）')}${ln(LINES.body,'体のめぐり')}</div>`;
+}
+function showRules(){
+  return showCard(`<h2>あそび方</h2>
+  <p><b>目的</b>　ゲーム終了時に知識ポイント（KP）がいちばん多い人の勝ち。最初は5KP。</p>
+  <p><b>進み方</b>　サイコロの数だけ進みます。分かれ道は進む方向を選びます。🚩の目的地を通ると、そこで止まって一番乗りボーナス KP+10。</p>
+  <p><b>ビタミンの駅</b>　止まると「構造のひとこと・はたらき・足りないと」が読めて、クイズに挑戦できます。正解で KP+3 と<b>ビタミンカード</b>を獲得。13種類そろえると KP+10。</p>
+  <p><b>吸収ルート</b>　小腸で、水溶性（上の路線・血管へ）と脂溶性（下の路線・胆汁酸ミセル→リンパ管）に分かれます。</p>
+  <p><b>できごと</b>　台所・皮膚・全身の組織では、食べ方や生活のできごとが起こります。ビタミンの駅へワープすることも。</p>
+  ${legendHtml()}`,[{t:'とじる',cls:'primary'}]);
+}
+async function showSetup(){
+  RUN++;
+  const html=`<span class="tag">第2部</span><h2>ビタミン路線すごろく</h2>
+  <p>食べ物が口から入り、小腸で分かれ、血液へ。ビタミンカードを13種類そろえよう。</p>
+  <div class="setrow"><label for="sHum">人間のプレイヤー</label><select id="sHum"><option>1</option><option>2</option><option>3</option><option>4</option></select></div>
+  <div class="setrow"><label for="sCpu">CPU（コンピュータ）</label><select id="sCpu"><option>0</option><option selected>1</option><option>2</option><option>3</option></select></div>
+  <div class="setrow"><label for="sRnd">長さ</label><select id="sRnd"><option value="12">ミニ（12日）</option><option value="20" selected>ふつう（20日）</option><option value="30">ロング（30日）</option></select></div>`;
+  const p=showCard(html,[{t:'スタート',cls:'primary'},{t:'ルールを見る',cls:'ghost'},{t:'ホームへ',cls:'ghost'}]);
+  const hum=$('#sHum'),cpu=$('#sCpu');
+  const sync=()=>{const h=+hum.value;[...cpu.options].forEach(o=>o.disabled=(h+ +o.value>4));if(h+ +cpu.value>4)cpu.value=String(4-h);};
+  hum.onchange=sync;sync();
+  const vals=()=>[+hum.value,+cpu.value,+$('#sRnd').value];
+  const i=await p;
+  if(i===2){goHome();return;}
+  if(i===1){const keep=vals();await showRules();await showSetup();return;}
+  const [h,c,r]=vals();startGame(h,c,r);
+}
+function startGame(h,c,r){
+  newGame(h,c,r);drawBoard();renderTokens();markDest();updateHUD();focusOn('FOOD',10);
+  const tk=++RUN;setTimeout(()=>gameLoop(tk),250);
+}
+function startVitaminGame(){showView('game');drawBoard();svg.setAttribute('viewBox','0 0 1200 800');$('#players').innerHTML='';$('#day').textContent='';$('#dest').textContent='';G=null;showSetup();}
+
+/* ---- UI ---- */
+$('#zoomBtn').onclick=()=>{zoomed=!zoomed;$('#zoomBtn').textContent=zoomed?'全体を見る':'ズームに戻す';if(G)focusOn(curPlayer().pos);};
+$('#ruleBtn').onclick=()=>{if(!$('#overlay').hidden)return;showRules();};
+$('#homeBtn').onclick=()=>{if(!$('#overlay').hidden&&$('#card').querySelector('#qnext'))return;RUN++;$('#overlay').hidden=true;goHome();};
+$('#brand').onclick=()=>$('#homeBtn').onclick();
+$('#goGame').onclick=startVitaminGame;
+new ResizeObserver(()=>{if(G&&$('#overlay').hidden&&!$('#game').hidden)focusOn(curPlayer().pos,10);}).observe($('#stage'));
+renderHome();showView('home');
+</script>
+</body>
+</html>
